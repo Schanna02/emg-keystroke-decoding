@@ -13,6 +13,7 @@
 | 2026-11-30 | emg-fetch (e2-small, CPU only) | ~0.05 | ~$0.02 | ~$0.01 | ~$1.66 | Read results off the stopped VM's disk while its zone had no L4s (disk detached, mounted read-only, reattached) |
 | queued 2026-11-30 | queue 2 (`scripts/gcp/queues/q2_rnn_tds_lr_d2.txt`, live: more can be appended): LSTM + GRU, hybrid × 2, TDS lr 2e-3/5e-4, (d) attempt 2 × 3, TDS 150-ep GCP final | est. ~6 (hard stop 10) | ~$0.95 | **est. ~$6.00** | est. ~$7.70 | Starts automatically when an L4 frees up (retry every 10 min) |
 | 2026-11-30 | emg-worker (g2-standard-8, L4, us-central1-b) | ~0.15 (22:53–23:02 PST) | ~$0.85 | ~$0.13 | ~$1.80 | Setup + data download OK, but every queued run failed instantly (no `logs/` dir on a fresh VM); then stopped by the retry loop's safety check after a self-inflicted SSH kill. Fixed in 6f63a03. Lost the GPU on restart (stockout). |
+| 2026-12-01 | emg-alt (g2-standard-8, L4, us-central1-a, fresh VM created by the retry loop at 01:07 PST) | est. ~8 (hard stop 10, 01:07–~11:00 PST) | ~$0.85 | **est. ~$7–8.50** | est. ~$9–10.30 | Runs queue 2. First run (`rnn/gcp_lstm_40ep`) confirmed training at 01:15. |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
