@@ -83,6 +83,13 @@ Plain-language explanations of every technique in the code, so each can be expla
 - **Why:** we know *what* was typed but not exactly which of the ~500 time steps in a 4 s window each key belongs to. CTC trains the model without needing that alignment.
 - **Where:** `nn.CTCLoss` in `emg2qwerty/lightning.py`. Background: https://distill.pub/2017/ctc/.
 
+### The CTC "blank plateau"
+- **What:** early in training, a CTC model learns that predicting "blank" at every time step is a cheap way to lower the loss, because most time steps really are blank. The loss sits flat (≈ 3.2 here) and CER is about 100% because it outputs almost nothing. Later the model suddenly starts placing characters, and loss and CER drop quickly.
+- **Why it matters here:**
+  - **Short runs mislead.** Our 15-epoch learning-rate sweep (`01_tds.md`, Runs 3–5) mostly measured how fast each setting escapes the plateau, not how good it ends up. So tuning runs are now 40 epochs.
+  - **It's normal, not a bug.** It's a common thing to point out when explaining a CTC training curve.
+- **Where:** visible in the training loss curves (TensorBoard, `logs/<run>/lightning_logs`).
+
 ### Greedy CTC decoding
 - **What:** to turn outputs into text, pick the most likely symbol at each time step, then merge repeats and drop blanks.
 - **Alternative we don't use:** a beam search with a language model keeps several candidate texts and prefers likely English words, which usually lowers CER. It needs `kenlm`, which can't currently be built on this Mac (plan compromise C8). Greedy decoding is used for every model, so the comparison stays fair.

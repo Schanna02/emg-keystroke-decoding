@@ -50,6 +50,27 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Still under-trained:** the best checkpoint is again the last epoch.
   - **Check-run role:** this is the TDS 40-epoch check run (the (d) 100% point and the (b) "all on" run), unless tuning changes the settings.
 
+### Runs 3–5: Learning-rate sweep at 15 epochs (inconclusive)        (2026-11-30)
+- Change from previous run: `model=tds trainer.max_epochs=15`, with `optimizer.lr` = 1e-3 (Run 3) / 3e-4 (Run 4) / 3e-3 (Run 5)
+- Why: plan Task 5 Step 1, picking the learning rate on short runs
+- Hardware: Mac M4 Pro (MPS), test on CPU    Commit: 523fc58    Log dirs: logs/tds/r03_lr1e-3_15ep, r04_lr3e-4_15ep, r05_lr3e-3_15ep
+
+| Run | lr | val/CER | test/CER (not used) | train loss at epoch 14 |
+|---|---|---|---|---|
+| 3 | 1e-3 | 85.18 | 84.85 | 2.32 |
+| 4 | 3e-4 | 93.93 | 93.75 | (slower than Run 3) |
+| 5 | 3e-3 | 100.00 | 100.00 | 2.78 |
+
+- Diagnosis / takeaway:
+  - **15 epochs is too short to compare settings for this model.** A CTC model first sits on a "blank plateau" (loss ≈ 3.2, predicting mostly blanks) and only later learns to emit characters.
+  - **Why the runs never got there:** with 10 warmup epochs, a 15-epoch run gets only 5 epochs of real training, so none got far past that phase. For comparison, the 40-epoch Run 1 was still at 81% CER at epoch 18 and only reached 27% by epoch 39.
+  - **Decision (val only):** keep **lr = 1e-3**. It's the only rate that clearly left the plateau within 15 epochs. Neither alternative showed any sign of being better, and 3e-3 learned more slowly or less stably.
+  - **Plan correction:** future tuning runs use **40 epochs**, not 15 (ruling in the progress ledger). Learning-rate tuning at 40 epochs is a candidate for the GCP queue.
+  - **No size run:** Runs 1–2 were still improving at their last epoch, which says *train longer*, not *make bigger*. The 150-epoch final tests exactly that.
+
 ## Ideas not tried
+
+- Learning rate 2e-3 or 5e-4 at **40** epochs (the 15-epoch sweep couldn't separate them).
+- Shorter warmup for short runs (10 warmup epochs is most of a 15-epoch run).
 
 ## Final configuration
