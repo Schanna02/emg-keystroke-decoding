@@ -47,7 +47,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 - **Compute:** Apple M4 Pro (20-core GPU, 24 GB RAM). It runs one training job at a time.
   - Measured on baseline TDS: about 1.7 train batches/s, 120 batches/epoch, so about 1.5 min/epoch. **40 epochs takes about 1 hour; 150 epochs about 3.75 hours** (run overnight).
   - CTC loss has no Apple GPU version and falls back to the CPU. Every run needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
-- **GCP:** course credits are available and used for the final comparison (section 7).
+- **GCP:** **$50 of credits, hard ceiling $45** (Samir: "I don't want to spend more"). See section 7a for the budget and guardrails.
 - **Data:** 16 train sessions (about 256 min), 1 val session (14.2 min), 1 test session (18.8 min), all in `data/` (gitignored).
 - **Val and test are evaluated differently** (`emg2qwerty/lightning.py`):
   - val uses 4-second windows with padding, like training;
@@ -67,7 +67,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 | 2 | Tue Dec 2 | **LSTM/GRU** (required recurrent). Finish the GCP setup with a short test run. **Overnight:** final run at 150 epochs. |
 | 3 | Wed Dec 3 | **CNN+RNN hybrid.** **Overnight:** final run at 150 epochs. |
 | 4 | Thu Dec 4 | **Transformer**, including chunked test inference. **Overnight:** final run at 150 epochs. |
-| 5 | Fri Dec 5 | On GCP in parallel: remaining **(d) data efficiency** runs, **(b) augmentation ablation** on the best model, and the **final comparison** (4 models × 3 seeds at 150 epochs) |
+| 5 | Fri Dec 5 | On GCP: remaining **(d) data efficiency** runs, **(b) augmentation ablation** on the best model, and any **final-comparison seeds** not already run. Final seeds start as soon as each architecture is finalized (from day 2), so they don't all land on day 5 if the GPU quota is only 1. |
 | 6 | Sat Dec 6 | Write-up: figures, tables, draft |
 | 7 | Sun Dec 7 | Finish the write-up, buffer for reruns, submit before 11:59 PM PST |
 
@@ -211,6 +211,42 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 - **Training time** is compared only within one machine, never across.
 - **GCP setup** is started on day 1–2, not day 5.
 
+## 7a. GCP budget: $50 credit, hard ceiling $45
+
+**Prices (Nov 30, us-central1, `g2-standard-4` = 1× NVIDIA L4, 4 vCPU, 16 GB):** about **$0.71/hr on-demand** and about **$0.28/hr spot**, from Google's accelerator-optimized pricing table. The spot figure must be confirmed in the console during setup.
+
+**Estimate** (assumes 150 epochs ≈ 2 h on an L4; replaced by the measured speed after the day 2 benchmark):
+
+| Item | GPU-hours | Cost (on-demand) |
+|---|---|---|
+| Setup, smoke test, speed benchmark | ~2 | ~$1.50 |
+| (d): 9 runs × 40 epochs on 4/8/12 sessions | ~3 | ~$2 |
+| (b): 4 runs × 40 epochs | ~2.5 | ~$2 |
+| Final comparison: 4 models × 3 seeds × 150 epochs | ~24 | ~$17 |
+| Persistent disk, about 1 week | n/a | ~$2 |
+| **Total** | **~31** | **~$25** |
+
+**Guardrails** (all are required, not optional):
+
+1. **Budget alerts:** a billing budget of $45 with email alerts at 50%, 80% and 100%. Alerts only notify; they don't stop spending, so guardrails 2–4 do the actual limiting.
+2. **No VM can run forever:**
+   - every VM is created with `--max-run-duration` (expected run length + 1 h) and `--instance-termination-action=STOP`;
+   - every training job ends with the VM shutting itself down.
+3. **Spending ledger, `results/gcp_budget.md`:**
+   - one line per VM session: date, machine, hours, cost, running total;
+   - before launching anything, add its estimated cost and check the total stays under $45.
+4. **Recompute after the benchmark:** on day 2, measure real L4 epoch time, replace the estimate above, and confirm the plan fits before launching any final-comparison runs.
+5. **Clean up:** delete VMs and disks when done; no static IPs and no snapshots; the console's billing page must show $0/day afterwards.
+
+**If the budget gets tight,** cut in this order:
+1. Run final seeds as **spot** VMs (about 60% cheaper; `train.py` resumes from `last.ckpt` if a run is preempted and restarted in the same run directory).
+2. Reduce to **2 seeds**.
+3. Run the GCP comparison at **40 epochs** (Mac finals stay at 150).
+
+**GPU quota:** new projects often get only 1 L4 per region. If so, runs go one after another, which costs the same but takes longer. Final seeds are therefore started as each architecture is finalized (days 2–5) instead of all on day 5. If the measured speed allows, 2 runs can share one L4 on a `g2-standard-8` (more CPUs for data loading).
+
+Sources: [GCP accelerator-optimized pricing](https://cloud.google.com/products/compute/pricing/accelerator-optimized?hl=en), [GCP GPU pricing](https://cloud.google.com/products/compute/gpus-pricing), [Holori g2-standard-4 calculator](https://calculator.holori.com/gcp/vm/g2-standard-4).
+
 ---
 
 ## 8. Working agreements
@@ -242,6 +278,7 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 | C9 | Chunked test inference for the Transformer | Makes full-session testing possible | Test conditions differ slightly from TDS/RNN, which must be stated in the report |
 | C10 | Roughly matched parameter counts | Wins reflect architecture, not size | Some architectures may perform better at sizes we don't try |
 | C11 | Directions (c), (e), (f) out of scope | Focus | Less breadth for creativity points, offset by doing two directions |
+| C12 | GCP capped at $45 of the $50 credit, on-demand by default | Never exceed the credit; simpler than spot (no preemptions) | If the L4 turns out slow, we fall back to spot, fewer seeds, or 40-epoch GCP finals (section 7a) |
 
 ---
 
@@ -269,7 +306,7 @@ Nothing is open.
 | Item | Decision |
 |---|---|
 | kenlm decoder fix | Committed. The `emg2qwerty/decoder.py` kenlm import is optional; training uses greedy decoding. |
-| GCP machine | NVIDIA L4 (24 GB). Price and credit balance confirmed during setup (day 1–2), including whether several runs share one GPU or each gets its own VM. |
+| GCP machine | `g2-standard-4` (1× NVIDIA L4, 24 GB), us-central1, on-demand. Budget $50, hard ceiling $45, guardrails in section 7a. |
 | LSTM vs GRU | Decided on day 2 from data: both are tried in the short tuning runs, and the one with lower val CER is kept. The loser is recorded in `02_rnn.md`. |
 | RNN inside the hybrid | Whichever won on day 2, so the hybrid differs from the plain RNN only by its conv front end. |
 | (d) session subsets | Chosen by Claude before any (d) run: spread across recording dates, each subset contained in the next, listed in `d_data_efficiency.md`. |
@@ -304,3 +341,7 @@ Nothing is open.
   - GCP machine set to L4.
   - LSTM/GRU, hybrid RNN, (d) subsets and Transformer chunking decided (section 11).
   - Plan approved.
+- 2026-11-30: GCP budget set to the $50 credit with a $45 hard ceiling (Samir).
+  - Added section 7a: prices, estimate, guardrails, cut order.
+  - Final seeds staggered from day 2 in case of a 1-GPU quota.
+  - Added C12.
