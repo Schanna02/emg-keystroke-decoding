@@ -161,3 +161,16 @@ Plain-language explanations of every technique in the code, so each can be expla
 - **What:** during training, randomly zero a fraction (20%) of the values passed between stacked layers. At test time nothing is dropped.
 - **Why here:** with about 4 hours of data from one person, a 5M-parameter model can memorize the training sessions. Dropout forces it not to rely on any single unit, which reduces overfitting.
 - **Where:** `dropout: 0.2` in the configs (applied between the 3 recurrent layers).
+
+---
+
+## Hybrid model (day 3)
+
+### CNN + RNN hybrid
+- **What:** two TDS convolution blocks first, then a 2-layer bidirectional RNN.
+  - **Conv blocks:** each output step sees 2 × 31 + 1 = 63 input steps (about 0.5 s). They turn raw spectrogram frames into "what local muscle pattern is happening now" features.
+  - **RNN:** reads those features across the whole 4-second window, in both directions, to model how keystrokes follow each other.
+- **Why here:** it splits the work so each part does what it's good at. Convolutions are fast, stable and good at fixed-size local patterns; RNNs are good at longer-range order but must learn local patterns from scratch when used alone. Hybrids like this are common in speech recognition (e.g., CNN front ends for LSTM acoustic models). Hypothesis H2 predicts it does best overall.
+- **Size:** 2 TDS blocks (2.41M) + BiLSTM 2 × 192 (2.37M) = 4.77M encoder parameters, −1% vs TDS. With a GRU, hidden size is 224 (4.65M, −3%).
+- **Where:** `HybridEncoder` in `emg2qwerty/modules.py`, config `config/model/hybrid.yaml`. The RNN cell follows the day 2 winner.
+
