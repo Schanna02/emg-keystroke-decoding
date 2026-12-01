@@ -22,5 +22,5 @@ for _ in $(seq 20); do
 done
 "$here/push_code.sh" "$vm" "$zone"
 gcloud compute scp --zone="$zone" "$queue" "$vm":~/queue.txt
-gcloud compute ssh "$vm" --zone="$zone" --command='bash ~/setup_vm.sh >/dev/null && cd ~/emg2qwerty && nohup bash scripts/gcp/run_queue.sh ~/queue.txt > ~/queue.log 2>&1 < /dev/null & disown; sleep 2; head -2 ~/queue.log'
+gcloud compute ssh "$vm" --zone="$zone" --command='bash ~/setup_vm.sh >/dev/null 2>&1 && cd ~/emg2qwerty && setsid -f bash scripts/gcp/run_queue.sh ~/queue.txt > ~/queue.log 2>&1 < /dev/null; sleep 5; pgrep -f "[r]un_queue.sh" >/dev/null && echo "queue process running"' | grep -q "queue process running"
 echo "queue started on $vm; it stops itself when done (hard limit ${hours}h)"
