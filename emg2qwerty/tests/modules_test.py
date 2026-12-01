@@ -163,10 +163,10 @@ def test_spectrogram_norm_uses_mps_safe_batchnorm():
 # regularization the config asks for (results/02_rnn.md, Mac vs GCP Run 1).
 
 
-def _dropout_effect(encoder: nn.Module, device: str) -> float:
+def _dropout_effect(encoder: nn.Module, device: str, T: int = 40) -> float:
     torch.manual_seed(0)
     encoder = encoder.to(device)
-    x = torch.randn(40, 4, NUM_FEATURES, device=device)
+    x = torch.randn(T, 4, NUM_FEATURES, device=device)
     with torch.no_grad():
         reference = encoder.eval()(x)
         trained = encoder.train()(x)
@@ -309,3 +309,45 @@ def test_transformer_ctc_step_finite(config_for, model):
         "target_lengths": torch.tensor([10, 7]),
     }
     assert torch.isfinite(module._step("train", batch))
+
+
+# --- MPS checks for the Transformer family (day 4) -------------------------------
+# Two earlier MPS bugs (BatchNorm2d gradients, LSTM dropout) only showed up as
+# worse CER, so every new layer type is checked against the CPU before Mac runs.
+
+
+def _three_adam_steps(encoder: nn.Module, device: str) -> list[float]:
+    torch.manual_seed(0)
+    encoder = encoder.to(device).train()
+    opt = torch.optim.Adam(encoder.parameters(), lr=1e-3)
+    x = torch.randn(625, 4, NUM_FEATURES, generator=torch.Generator().manual_seed(1)).to(device)
+    losses = []
+    for _ in range(3):
+        loss = encoder(x).pow(2).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        losses.append(loss.item())
+    return losses
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple GPU")
+@pytest.mark.parametrize("variant", ["A", "B", "C"])
+def test_transformer_family_training_step_matches_cpu_on_mps(variant):
+    import copy
+    torch.manual_seed(0)
+    encoder = TransformerEncoder(NUM_FEATURES, **{**VARIANTS[variant], "dropout": 0.0})
+    cpu = _three_adam_steps(copy.deepcopy(encoder), "cpu")
+    mps = _three_adam_steps(copy.deepcopy(encoder), "mps")
+    for a, b in zip(cpu, mps):
+        assert abs(a - b) / abs(a) < 1e-3, (cpu, mps)
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple GPU")
+@pytest.mark.parametrize("variant", ["A", "C"])
+def test_transformer_dropout_applied_on_mps(variant):
+    encoder = TransformerEncoder(NUM_FEATURES, **{**VARIANTS[variant], "dropout": 0.2})
+    cpu = _dropout_effect(encoder, "cpu", T=200)
+    mps = _dropout_effect(encoder, "mps", T=200)
+    assert cpu > 0.05
+    assert abs(mps - cpu) / cpu < 0.3
