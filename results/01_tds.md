@@ -36,6 +36,20 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Write-up note:** worth one sentence in the report as a reproducibility pitfall.
 
 
+### Run 2: Shared CTCModule, same TDS settings (parity check)        (2026-11-30)
+- Change from previous run: the model is built by the new shared `CTCModule` (`model=tds`) instead of the original `TDSConvCTCModule`; same settings and seed
+- Why: verify the refactor doesn't change results before any architecture is compared through it (pass rule: |Δ val CER| < 2.0)
+- Hardware: Mac M4 Pro (MPS); test pass on CPU
+- Commit: 44275de    Log dir: logs/tds/r02_ctcmodule_40ep
+- Command: scripts/run_experiment.sh tds/r02_ctcmodule_40ep model=tds trainer.max_epochs=40
+- Params: 5,293,315    Epochs: 40    Train time: 00:31
+- val/CER: 27.94    test/CER: 29.50 (recorded, not used for decisions)
+- Diagnosis / takeaway:
+  - **PASS:** Δ val CER = 0.55 vs Run 1 (27.38), well under the 2.0 threshold; identical parameter count. Together with the exact-output unit test, the shared module is confirmed equivalent.
+  - **Noise estimate:** the 0.55-point gap is run-to-run noise (the original and shared code produce the same outputs given the same weights). It's a first estimate of how much CER moves between otherwise identical runs.
+  - **Still under-trained:** the best checkpoint is again the last epoch.
+  - **Check-run role:** this is the TDS 40-epoch check run (the (d) 100% point and the (b) "all on" run), unless tuning changes the settings.
+
 ## Ideas not tried
 
 ## Final configuration
