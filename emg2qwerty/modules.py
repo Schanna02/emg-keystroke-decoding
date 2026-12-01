@@ -398,6 +398,9 @@ class HybridEncoder(nn.Module):
         kernel_width (int): Temporal kernel size of the TDS blocks.
         cell, hidden_size, num_layers, bidirectional, dropout: See
             `RecurrentEncoder`.
+        downsample (int): Average-pool over time by this factor between the
+            conv blocks and the RNN (1 = off), so the RNN runs on fewer steps.
+            Adds no parameters.
     """
 
     def __init__(
@@ -410,8 +413,13 @@ class HybridEncoder(nn.Module):
         num_layers: int = 2,
         bidirectional: bool = True,
         dropout: float = 0.0,
+        downsample: int = 1,
     ) -> None:
         super().__init__()
+        if downsample < 1:
+            raise ValueError(f"downsample must be >= 1, got {downsample}")
+        self.downsample = downsample
+        self.receptive_field_shrink = len(block_channels) * (kernel_width - 1)
         self.conv = TDSConvEncoder(num_features, block_channels, kernel_width)
         self.rnn = RecurrentEncoder(
             self.conv.out_features, cell, hidden_size, num_layers, bidirectional, dropout
@@ -419,4 +427,20 @@ class HybridEncoder(nn.Module):
         self.out_features = self.rnn.out_features
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
-        return self.rnn(self.conv(inputs))  # (T, N, C) -> (T', N, out_features)
+        x = self.conv(inputs)  # (T, N, C) -> (T - shrink, N, C)
+        if self.downsample > 1:
+            # Pool non-overlapping groups of `downsample` steps (a trailing
+            # partial group is dropped), so output step j only sees conv steps
+            # [j*d, (j+1)*d): padding never leaks into a sequence's valid steps.
+            x = nn.functional.avg_pool1d(
+                x.permute(1, 2, 0), self.downsample, self.downsample
+            ).permute(2, 0, 1)
+        return self.rnn(x)  # (T', N, out_features)
+
+    def output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
+        """Valid output steps for each sequence's valid input length."""
+        return torch.div(
+            input_lengths - self.receptive_field_shrink,
+            self.downsample,
+            rounding_mode="floor",
+        )

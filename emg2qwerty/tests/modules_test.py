@@ -206,3 +206,44 @@ def test_recurrent_state_dict_keys_unchanged():
     """Old checkpoints must still load: weights stay inside the fused nn.LSTM."""
     keys = RecurrentEncoder(NUM_FEATURES, hidden_size=8, num_layers=2).state_dict().keys()
     assert "rnn.weight_ih_l1_reverse" in keys
+
+
+# --- Hybrid time downsampling (day 3) ------------------------------------------
+
+
+@pytest.mark.parametrize("downsample", [1, 2, 3])
+def test_hybrid_downsample_shortens_time_and_reports_lengths(downsample):
+    encoder = HybridEncoder(NUM_FEATURES, block_channels=[24, 24], kernel_width=32,
+                            hidden_size=16, num_layers=1, downsample=downsample)
+    outputs = encoder(torch.randn(500, 2, NUM_FEATURES))
+    assert outputs.shape[0] == (500 - 62) // downsample
+    lengths = encoder.output_lengths(torch.tensor([500, 400, 63]))
+    assert lengths.tolist() == [(n - 62) // downsample for n in (500, 400, 63)]
+
+
+def test_hybrid_downsample_adds_no_parameters():
+    make = lambda d: HybridEncoder(NUM_FEATURES, hidden_size=16, num_layers=1, downsample=d)
+    assert make(2).state_dict().keys() == make(1).state_dict().keys()
+    assert _num_params(make(2)) == _num_params(make(1))
+
+
+def test_hybrid_downsample_is_causal_per_sequence():
+    """Padding at the end of a shorter sequence must not leak into its valid steps."""
+    torch.manual_seed(0)
+    encoder = HybridEncoder(NUM_FEATURES, hidden_size=16, num_layers=1,
+                            bidirectional=False, downsample=2).eval()
+    x = torch.randn(200, 1, NUM_FEATURES)
+    padded = torch.cat([x, torch.randn(50, 1, NUM_FEATURES)])
+    n = encoder.output_lengths(torch.tensor([200])).item()
+    with torch.no_grad():
+        torch.testing.assert_close(encoder(padded)[:n], encoder(x)[:n])
+
+
+def test_hybrid_gru_config_uses_gru_and_is_size_matched():
+    with initialize_config_dir(config_dir=str(REPO_ROOT / "config"), version_base=None):
+        config = compose("base", overrides=["model=hybrid_gru"])
+    encoder = instantiate(config.module.encoder, num_features=NUM_FEATURES)
+    assert isinstance(encoder.rnn.rnn, nn.GRU)
+    tds = _num_params(TDSConvEncoder(NUM_FEATURES))
+    assert abs(_num_params(encoder) - tds) / tds < 0.15
+    assert config.trainer.gradient_clip_val == 1.0

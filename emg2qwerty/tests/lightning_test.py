@@ -90,3 +90,39 @@ def test_tds_config_instantiates(config):
     )
     assert type(module) is CTCModule
     assert isinstance(module.model[3], TDSConvEncoder)
+
+
+# --- Emission lengths with a downsampling encoder (day 3) ----------------------
+
+
+def _hybrid_module(downsample: int):
+    from hydra import compose, initialize_config_dir
+    from hydra.utils import instantiate
+    root = Path(__file__).resolve().parents[2]
+    with initialize_config_dir(config_dir=str(root / "config"), version_base=None):
+        config = compose("base", overrides=[
+            "model=hybrid", f"+module.encoder.downsample={downsample}",
+            "module.encoder.hidden_size=16", "module.encoder.num_layers=1"])
+    return instantiate(config.module, optimizer=config.optimizer,
+                       lr_scheduler=config.lr_scheduler, decoder=config.decoder,
+                       _recursive_=False)
+
+
+@pytest.mark.parametrize("downsample", [1, 2])
+def test_emission_lengths_follow_the_encoder(downsample):
+    module = _hybrid_module(downsample)
+    lengths = module.emission_lengths(torch.tensor([300, 200]), T_in=300, T_out=None)
+    assert lengths.tolist() == [(300 - 62) // downsample, (200 - 62) // downsample]
+
+
+def test_ctc_step_with_downsampling_encoder_gives_finite_loss():
+    module = _hybrid_module(2)
+    T, N = 300, 2
+    batch = {
+        "inputs": torch.randn(T, N, 2, 16, 33),
+        "targets": torch.randint(0, 90, (10, N)),
+        "input_lengths": torch.tensor([300, 250]),
+        "target_lengths": torch.tensor([10, 8]),
+    }
+    loss = module._step("train", batch)
+    assert torch.isfinite(loss)

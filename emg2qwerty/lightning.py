@@ -199,6 +199,20 @@ class CTCModule(pl.LightningModule):
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         return self.model(inputs)
 
+    def emission_lengths(
+        self, input_lengths: torch.Tensor, T_in: int, T_out: int | None
+    ) -> torch.Tensor:
+        """Valid emission steps per sequence, for CTCLoss and decoding.
+
+        An encoder that downsamples in time provides ``output_lengths``.
+        Otherwise the encoder only trims its receptive field, so every
+        sequence loses the same ``T_in - T_out`` steps.
+        """
+        encoder = self.model[3]
+        if hasattr(encoder, "output_lengths"):
+            return encoder.output_lengths(input_lengths)
+        return input_lengths - (T_in - T_out)
+
     def _step(
         self, phase: str, batch: dict[str, torch.Tensor], *args, **kwargs
     ) -> torch.Tensor:
@@ -210,12 +224,9 @@ class CTCModule(pl.LightningModule):
 
         emissions = self.forward(inputs)
 
-        # Shrink input lengths by an amount equivalent to the conv encoder's
-        # temporal receptive field to compute output activation lengths for CTCLoss.
-        # NOTE: This assumes the encoder doesn't perform any temporal downsampling
-        # such as by striding.
-        T_diff = inputs.shape[0] - emissions.shape[0]
-        emission_lengths = input_lengths - T_diff
+        emission_lengths = self.emission_lengths(
+            input_lengths, T_in=inputs.shape[0], T_out=emissions.shape[0]
+        )
 
         loss = self.ctc_loss(
             log_probs=emissions,  # (T, N, num_classes)
