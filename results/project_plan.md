@@ -4,7 +4,7 @@
 - **Due:** Monday, Dec 7, 2026, 11:59 PM PST
 - **Plan written:** Sunday, Nov 30, 2026
 - **Subject:** #89335547 only, using the course splits in `config/user/single_user.yaml` (16 train / 1 val / 1 test session)
-- **Status:** Agreed in brainstorming. Code structure decided (section 10).
+- **Status:** Approved Nov 30. No open decisions.
 
 This file records what we decided, why, and what we gave up. If something changes later, add a dated note under section 12 instead of rewriting history.
 
@@ -262,10 +262,28 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 
 ---
 
-## 11. Still open
+## 11. Resolved decisions (Nov 30)
 
-- Exact GCP machine type, chosen during GCP setup.
-- Uncommitted fix: `emg2qwerty/decoder.py` makes the kenlm import optional, which training needs on this Mac. It should be committed before day 1 runs so every run maps to a commit.
+Nothing is open.
+
+| Item | Decision |
+|---|---|
+| kenlm decoder fix | Committed. The `emg2qwerty/decoder.py` kenlm import is optional; training uses greedy decoding. |
+| GCP machine | NVIDIA L4 (24 GB). Price and credit balance confirmed during setup (day 1–2), including whether several runs share one GPU or each gets its own VM. |
+| LSTM vs GRU | Decided on day 2 from data: both are tried in the short tuning runs, and the one with lower val CER is kept. The loser is recorded in `02_rnn.md`. |
+| RNN inside the hybrid | Whichever won on day 2, so the hybrid differs from the plain RNN only by its conv front end. |
+| (d) session subsets | Chosen by Claude before any (d) run: spread across recording dates, each subset contained in the next, listed in `d_data_efficiency.md`. |
+| Transformer test chunks | 4 s chunks (matching the training windows) with overlap, finalized and recorded on day 4. |
+
+### Day 1 order
+
+1. Commit the decoder fix (done).
+2. Create the `results/` files and `concepts.md`.
+3. Run the TDS baseline at 40 epochs on the **original** module and check it reproduces about 30% val CER.
+4. Build the shared module with swappable encoders.
+5. Check that TDS through the new module matches step 3 within seed noise.
+6. Light TDS tuning.
+7. Overnight: TDS final run at 150 epochs.
 
 ---
 
@@ -281,3 +299,8 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
   - tuning stays short;
   - (b) and (d) stay at 40 epochs (Claude's call) so each experiment is internally consistent and GCP credits are spent on the final comparison;
   - C2 and C6 updated.
+- 2026-11-30:
+  - Decoder fix committed.
+  - GCP machine set to L4.
+  - LSTM/GRU, hybrid RNN, (d) subsets and Transformer chunking decided (section 11).
+  - Plan approved.
