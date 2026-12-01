@@ -67,6 +67,17 @@ Plain-language explanations of every technique in the code, so each can be expla
 - **Why:** a keystroke's muscle activity lasts well under a second, so about 1 s of context is enough to recognize one key, and convolutions are fast and stable to train. The limit is that the model can't use context from earlier or later keys beyond that 1 s window. That's what the RNN and Transformer (H1, H3) test.
 - **Where:** `emg2qwerty/modules.py` (`TDSConv2dBlock`, `TDSFullyConnectedBlock`, `TDSConvEncoder`). Source: Hannun et al. 2019, https://arxiv.org/abs/1904.02619.
 
+### Shared front end, swappable encoder, CTC head
+- **What:** every model in this project has three parts:
+  1. **Front end:** spectrogram normalization, then the rotation-invariant MLP. It turns each time step into a 768-number feature vector (2 bands × 384).
+  2. **Encoder:** the part that models patterns over time. TDS, LSTM/GRU, hybrid or Transformer.
+  3. **Head:** a linear layer giving a score for each of the 99 classes (98 characters + blank), followed by log-softmax for CTC.
+
+  Only part 2 changes between architectures.
+- **Why:** if each architecture also had its own front end or head, a difference in CER could come from those instead of the encoder. Holding everything else fixed makes "architecture X beats Y" a fair claim. It also makes the Methods section simple: one diagram, with the encoder box swapped.
+- **Check that it's identical:** tests load Meta's pretrained TDS weights into the new shared module, and confirm it produces exactly the same outputs as the original code on a fixed input (`emg2qwerty/tests/lightning_test.py`).
+- **Where:** `CTCModule` in `emg2qwerty/lightning.py`; encoder configs in `config/model/` (e.g. `tds.yaml`, selected with `model=tds`).
+
 ### CTC loss (Connectionist Temporal Classification)
 - **What:** the model outputs, for every time step, a probability for each character **plus a special "blank"** meaning "nothing typed here". CTC sums the probability of **every possible alignment** that collapses to the true text. Collapsing means merging repeats, then removing blanks, so `h h _ e _ l _ l o` → "hello".
 - **Why:** we know *what* was typed but not exactly which of the ~500 time steps in a 4 s window each key belongs to. CTC trains the model without needing that alignment.

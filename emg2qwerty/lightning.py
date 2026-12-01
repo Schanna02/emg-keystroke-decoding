@@ -21,11 +21,7 @@ from emg2qwerty import utils
 from emg2qwerty.charset import charset
 from emg2qwerty.data import LabelData, WindowedEMGDataset
 from emg2qwerty.metrics import CharacterErrorRates
-from emg2qwerty.modules import (
-    MultiBandRotationInvariantMLP,
-    SpectrogramNorm,
-    TDSConvEncoder,
-)
+from emg2qwerty.modules import MultiBandRotationInvariantMLP, SpectrogramNorm
 from emg2qwerty.transforms import Transform
 
 
@@ -137,7 +133,16 @@ class WindowedEMGDataModule(pl.LightningDataModule):
         )
 
 
-class TDSConvCTCModule(pl.LightningModule):
+class CTCModule(pl.LightningModule):
+    """Shared model for every architecture: spectrogram front end -> encoder ->
+    linear CTC head. Only the encoder changes between architectures, so the
+    comparison isolates the encoder.
+
+    Encoder contract: constructed as ``instantiate(encoder, num_features=...)``,
+    exposes ``out_features: int``, and maps (T, N, num_features) to
+    (T', N, out_features) with T' <= T.
+    """
+
     NUM_BANDS: ClassVar[int] = 2
     ELECTRODE_CHANNELS: ClassVar[int] = 16
 
@@ -145,8 +150,7 @@ class TDSConvCTCModule(pl.LightningModule):
         self,
         in_features: int,
         mlp_features: Sequence[int],
-        block_channels: Sequence[int],
-        kernel_width: int,
+        encoder: DictConfig | dict[str, Any],
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
@@ -155,6 +159,7 @@ class TDSConvCTCModule(pl.LightningModule):
         self.save_hyperparameters()
 
         num_features = self.NUM_BANDS * mlp_features[-1]
+        encoder_module = instantiate(encoder, num_features=num_features)
 
         # Model
         # inputs: (T, N, bands=2, electrode_channels=16, freq)
@@ -169,13 +174,10 @@ class TDSConvCTCModule(pl.LightningModule):
             ),
             # (T, N, num_features)
             nn.Flatten(start_dim=2),
-            TDSConvEncoder(
-                num_features=num_features,
-                block_channels=block_channels,
-                kernel_width=kernel_width,
-            ),
-            # (T, N, num_classes)
-            nn.Linear(num_features, charset().num_classes),
+            # (T', N, encoder_module.out_features)
+            encoder_module,
+            # (T', N, num_classes)
+            nn.Linear(encoder_module.out_features, charset().num_classes),
             nn.LogSoftmax(dim=-1),
         )
 
@@ -269,3 +271,34 @@ class TDSConvCTCModule(pl.LightningModule):
             optimizer_config=self.hparams.optimizer,
             lr_scheduler_config=self.hparams.lr_scheduler,
         )
+
+
+class TDSConvCTCModule(CTCModule):
+    """The original baseline, kept with its original constructor so existing
+    configs (``model=tds_conv_ctc``) and checkpoints (``models/*.ckpt``) still
+    work. Equivalent to ``CTCModule`` with a ``TDSConvEncoder``."""
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        block_channels: Sequence[int],
+        kernel_width: int,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+    ) -> None:
+        super().__init__(
+            in_features=in_features,
+            mlp_features=mlp_features,
+            encoder={
+                "_target_": "emg2qwerty.modules.TDSConvEncoder",
+                "block_channels": list(block_channels),
+                "kernel_width": kernel_width,
+            },
+            optimizer=optimizer,
+            lr_scheduler=lr_scheduler,
+            decoder=decoder,
+        )
+        # Re-save with this class's own arguments so load_from_checkpoint works
+        self.save_hyperparameters()

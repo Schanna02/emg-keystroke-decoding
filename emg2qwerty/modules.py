@@ -261,6 +261,7 @@ class TDSConvEncoder(nn.Module):
         kernel_width: int = 32,
     ) -> None:
         super().__init__()
+        self.out_features = num_features
 
         assert len(block_channels) > 0
         tds_conv_blocks: list[nn.Module] = []
