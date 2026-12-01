@@ -109,6 +109,20 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
 - Diagnosis / takeaway: **fix confirmed**: 59.90 → 20.23, within 0.9 of GCP Run G1 (19.38). The Mac LSTM 150-epoch final is rerun with the fix (`rnn/mac_lstm_dropfix_final_150ep`, started 05:04) as the Mac's recurrent entry (GRU is too slow on MPS for 150 epochs).
 - A dropout-off LSTM control (`rnn/gcp_lstm_nodropout_40ep`) is queued on GCP to measure directly how much the dropout matters.
 
+### Run F1: BiLSTM 150-epoch final, Mac, WITH the dropout fix        (2026-12-01)
+- Change from Run 4: `trainer.max_epochs=150` (lr 1e-3)
+- Why: the Mac's recurrent entry in the comparison table (GRU is too slow on MPS for 150 epochs)
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: 812dd0c (clean)    Log dir: logs/rnn/mac_lstm_dropfix_final_150ep
+- Command: scripts/run_experiment.sh rnn/mac_lstm_dropfix_final_150ep model=lstm trainer.max_epochs=150
+- Params: 5,712,291    Epochs: 150 (best: epoch 133)    Train time: 01:59
+- val/CER: **14.33**    test/CER: 15.24 (recorded, not used for decisions)
+- Error breakdown (val): insertions 3.54, deletions 1.35, substitutions 9.44
+- Diagnosis / takeaway:
+  - **Beats the TDS final by 4.2 points** (18.54, Run F2 in `01_tds.md`) on the same machine with a similar size (5.71M vs 5.29M). Supports H1 (a recurrent model beats TDS).
+  - **The dropout bug cost 8.5 points** at 150 epochs (F0 22.84 → F1 14.33).
+  - The test gap is small (+0.9; TDS +2.9): seeing the whole window in both directions may make the LSTM less sensitive to the full-session test input.
+  - Best epoch 133 of 150: still slowly improving near the end.
+
 ## Ideas not tried
 
 ## Final configuration
