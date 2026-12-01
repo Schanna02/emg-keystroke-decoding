@@ -69,4 +69,32 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
 - Diagnosis / takeaway: 1.8 better than the LSTM hybrid (a tie by the rule, but same direction as GRU vs LSTM); 0.4 better than the plain GRU (tie). Day 3 starts from here.
 - Note: the hybrid LSTM would hit the MPS dropout bug on the Mac; fixed in 812dd0c before any Mac hybrid run.
 
+### Runs H1–H2: hybrid GRU learning-rate check, 40 epochs, GCP        (2026-12-01)
+- Change from Run G2: `model=hybrid_gru` (identical settings to G2) with `optimizer.lr=2e-3` (H1) or `5e-4` (H2)
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: afa2d81 (clean)    Log dirs: logs/hybrid/gcp_hgru_lr2e-3_40ep, logs/hybrid/gcp_hgru_lr5e-4_40ep (on the VM)
+- Commands: scripts/run_experiment.sh hybrid/gcp_hgru_lr2e-3_40ep model=hybrid_gru trainer.max_epochs=40 optimizer.lr=2e-3 (and lr 5e-4)
+- Params: 5,098,003    Epochs: 40    Train time: 00:32 each
+
+| lr | val/CER | test/CER |
+|---|---|---|
+| 5e-4 (H2) | 17.19 | 17.42 |
+| **1e-3 (G2)** | **16.39** | 16.75 |
+| 2e-3 (H1) | 20.07 | 20.21 |
+
+- **Decision (val only): keep lr 1e-3** (best, and neither alternative is better by 2).
+
+### Speed of the hybrid on the Apple GPU (Dec 1)
+Measured training-step time on MPS (batch 32, 4 s windows, compute only):
+
+| Model | s/step | ≈ 150 epochs |
+|---|---|---|
+| TDS (reference) | 0.35 | ~2 h |
+| Hybrid LSTM | 0.34 | ~2 h |
+| Hybrid GRU | 2.13 | ~11 h |
+| Hybrid GRU, downsample 2 | 1.15 | ~6 h |
+| Hybrid GRU, downsample 3 | 0.84 | ~4.5 h |
+
+- PyTorch's GRU is much slower than its LSTM on MPS. Downsampling makes a 150-epoch GRU hybrid feasible on the Mac overnight.
+- **Correctness check:** a hybrid GRU (d = 2) training step on MPS matches CPU exactly over 12 real batches (dropout off), and GRU dropout on MPS is applied correctly (test `test_recurrent_dropout_is_applied_on_mps_like_on_cpu[gru]`). So GRU on the Mac is safe; it's only slow.
+
 ## Final configuration

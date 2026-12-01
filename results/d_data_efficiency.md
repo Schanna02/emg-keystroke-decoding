@@ -23,3 +23,23 @@ Hypothesis H5 and setup are in [project_plan.md](project_plan.md) section 4.
 - Then any CER difference is due to the amount of data, not the amount of training.
 
 **Insight for the write-up:** the difference between "epochs" and "updates" is a classic pitfall in data-efficiency experiments.
+
+## Attempt 2: TDS, equal training steps (~4,800), GCP L4 (Dec 1, commit fbf0298)
+
+Same model and lr (1e-3) as Run G1; epochs scaled so every run gets ~4,800 gradient updates, warmup scaled the same way (10 epochs at 16 sessions = 1,200 steps).
+
+| Train sessions | Train minutes (≈) | Epochs (warmup) | Steps | val/CER | test/CER (not used) | Best epoch | Train time |
+|---|---|---|---|---|---|---|---|
+| 4 | ~64 | 160 (40) | ~4,800 | **30.93** | 32.61 | 117 | 39 min |
+| 8 | ~128 | 80 (20) | ~4,800 | **24.61** | 25.81 | 78 | 33 min |
+| 12 | ~192 | 53 (13) | ~4,800 | **22.60** | 22.97 | 51 | 32 min |
+| 16 (Run G1) | ~256 | 40 (10) | 4,800 | **21.95** | 23.19 | 39 | 20 min |
+
+- Commands: `scripts/run_experiment.sh tds/d2_train{4,8,12}_4800steps model=tds user=single_user_train{4,8,12} trainer.max_epochs={160,80,53} lr_scheduler.scheduler.warmup_epochs={40,20,13}` (GCP queue 2). Log dirs `logs/tds/d2_train*_4800steps` (on the VM).
+- **Takeaways:**
+  - **With training equalized, the curve is smooth and flattens fast:** 4 → 8 sessions gains 6.3 points, 8 → 12 gains 2.0, 12 → 16 gains only 0.65.
+  - **Attempt 1 exaggerated the data effect enormously** (4 sessions: 90.67 → 30.93 once it got the same number of updates). Most of attempt 1's gap was under-training, not missing data.
+  - **H5 (diminishing returns):** supported. A quarter of the data reaches within 9 points of the full set; three quarters is within 0.7 (a tie by the 2-point rule).
+  - **Overfitting shows at small data:** the 4-session best epoch was 117 of 160, so later epochs stopped helping; with more data the best epoch is at the end.
+  - Caveat: one seed per point and one model (TDS); 16 sessions comes from Run G1 at commit f743930 (same TDS code path on CUDA).
+- **Possible extension:** the same curve for the best model (hybrid GRU) to see if a recurrent model needs more or less data.

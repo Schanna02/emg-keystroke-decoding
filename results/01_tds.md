@@ -123,6 +123,24 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
 
 - **Decision (val only):** lr 2e-3 beats 1e-3 by **2.01**, just past the 2-point bar, so by the rule TDS switches to **lr 2e-3**. A 150-epoch Mac final at lr 2e-3 (`tds/final_150ep_lr2e-3`) is queued after the LSTM final. If it doesn't beat Run F2 by 2 points at 150 epochs, F2 stays (the gap is borderline at 40 epochs, and long runs often erase lr differences).
 
+### Run F3: 150-epoch final, Mac, lr 2e-3        (2026-12-01)
+- Change from Run F2: `optimizer.lr=2e-3` (the 40-epoch GCP check G2 beat 1e-3 by 2.01)
+- Why: the decision rule said switch to 2e-3; the gap was borderline, so confirm at 150 epochs before replacing F2
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: 6b1b547 (clean)    Log dir: logs/tds/final_150ep_lr2e-3
+- Command: scripts/run_experiment.sh tds/final_150ep_lr2e-3 model=tds trainer.max_epochs=150 optimizer.lr=2e-3
+- Params: 5,293,315    Epochs: 150 (best: epoch 114)    Train time: 01:59
+- val/CER: **19.32**    test/CER: 22.20
+- Diagnosis / takeaway: **0.8 worse than F2** (18.54, lr 1e-3). The 40-epoch advantage of 2e-3 came from learning faster early, which doesn't matter when training is long enough. **F2 stays the TDS final.** Lesson: short tuning runs favour higher learning rates.
+
+### Run GF: 150-epoch final, GCP, lr 1e-3, seed 1501        (2026-12-01)
+- Change from Run F2: same settings on GCP (NVIDIA L4)
+- Why: cross-hardware reference for the comparison
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: afa2d81 (clean)    Log dir: logs/tds/gcp_final_150ep_s1501 (on the VM)
+- Command: scripts/run_experiment.sh tds/gcp_final_150ep_s1501 model=tds trainer.max_epochs=150
+- Params: 5,293,315    Epochs: 150 (best: epoch 129)    Train time: 01:54
+- val/CER: **19.36**    test/CER: 21.22
+- Diagnosis / takeaway: **Mac (18.54) and GCP (19.36) agree within 0.8** now that the MPS BatchNorm bug is fixed (before the fix, the gap was 6 points at 40 epochs). Confirms the Mac TDS numbers are trustworthy.
+
 ## Ideas not tried
 
 - ~~Learning rate 2e-3 or 5e-4 at 40 epochs~~ → **scheduled** as Runs 6–7 on the Mac, right after the 150-epoch final (Nov 30). Compared against Run 2 (lr 1e-3, 40 ep, Mac).
