@@ -7,6 +7,7 @@
 | Date | VM | Hours | Rate | Cost | Running total | Purpose |
 |---|---|---|---|---|---|---|
 | 2026-11-30 | emg-bench (g2-standard-4, L4, on-demand, europe-west4-c) | 0.25 (19:17–19:32 PST) | ~$0.78 | ~$0.20 | ~$0.20 | Setup + L4 speed benchmark (done; VM stopped) |
+| 2026-11-30 | emg-bench resized to g2-standard-8, then g2-standard-16 (L4) | est. 0.6 total (hard stop 1 h each) | ~$0.9–1.3 | **est. ~$0.70** | est. ~$0.90 | CPU-count speed test |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
@@ -31,4 +32,4 @@
   - final comparison, 4 × 3 × 150 epochs: about 21.5 h ≈ **$17**;
   - (b) + (d) at 40 epochs: about 6 h ≈ $5;
   - well under the $250 cap.
-- **GPU quota is 1 in total (all regions),** so only one GPU VM can run at a time.
+- **GPU quota is 1 in total (all regions),** so only one GPU VM can run at a time. A request for 2 (Nov 30) was **denied**; normal for a new account.
