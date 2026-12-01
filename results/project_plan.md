@@ -355,3 +355,9 @@ Nothing is open.
   - GPU quota approved (1).
   - L4 benchmark: about 43 s/epoch on g2-standard-4, no faster than the Mac, because the 4 vCPUs are the bottleneck.
   - Details in `gcp_budget.md`. Next steps pending Samir's decision.
+- 2026-11-30: GCP findings:
+  - g2-standard-8 is the sweet spot (29 s/epoch; 150 epochs ≈ 1.3 h).
+  - The 2-GPU quota request was denied.
+  - **GPUs (L4 and T4) are often sold out in every zone tried.**
+  - So the **Mac stays the primary machine** for everything on the critical path, including the Mac comparison table. GCP is an **opportunistic second worker**: queued runs (seeds, (b), (d), extra sweeps) start whenever capacity exists.
+  - Proposed to Samir: an automatic retry loop.

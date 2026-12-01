@@ -7,7 +7,8 @@
 | Date | VM | Hours | Rate | Cost | Running total | Purpose |
 |---|---|---|---|---|---|---|
 | 2026-11-30 | emg-bench (g2-standard-4, L4, on-demand, europe-west4-c) | 0.25 (19:17–19:32 PST) | ~$0.78 | ~$0.20 | ~$0.20 | Setup + L4 speed benchmark (done; VM stopped) |
-| 2026-11-30 | emg-bench resized to g2-standard-8, then g2-standard-16 (L4) | est. 0.6 total (hard stop 1 h each) | ~$0.9–1.3 | **est. ~$0.70** | est. ~$0.90 | CPU-count speed test |
+| 2026-11-30 | emg-bench as g2-standard-8, then g2-standard-16 (L4) | ~0.35 (03:52–04:10 UTC) | ~$0.9–1.3 | ~$0.40 | ~$0.60 | CPU-count speed test + 2-jobs-on-1-GPU test |
+| 2026-11-30 | emg-bench g2-standard-8, queue smoke test | ~0.1 (VM powered itself off) | ~$0.9 | ~$0.10 | ~$0.70 | Test of start → run → auto-power-off; result not yet fetched (zone out of L4s on restart) |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
@@ -33,3 +34,22 @@
   - (b) + (d) at 40 epochs: about 6 h ≈ $5;
   - well under the $250 cap.
 - **GPU quota is 1 in total (all regions),** so only one GPU VM can run at a time. A request for 2 (Nov 30) was **denied**; normal for a new account.
+
+### CPU-count speed test (Nov 30, TDS, same L4)
+
+| Machine | vCPUs | Data workers | s/epoch | it/s |
+|---|---|---|---|---|
+| g2-standard-4 | 4 | 4 | 43 | 2.9 |
+| **g2-standard-8** | 8 | 8 | **29** | **4.35** |
+| g2-standard-16 | 16 | 12 | 27 | 4.7 |
+| g2-standard-16, **2 jobs at once** | 16 | 6 each | 50 each | 2.55 each (5.1 combined) |
+
+- **Decision: g2-standard-8, one job at a time.** 16 vCPUs adds only ~7%, and 2 jobs on one GPU adds only ~9% combined throughput while each job runs half as fast.
+- **The remaining bottleneck is the single main training process,** which does per-batch greedy decoding and metrics on the CPU.
+- **A 150-epoch TDS run is about 1.3 h on GCP vs about 2.2 h on the Mac.**
+
+### Availability problem (Nov 30, ~8 PM PST)
+
+- After the speed test, **europe-west4-c ran out of L4s**, so the stopped VM couldn't be restarted.
+- A T4 probe (n1-standard-8 + T4) also hit **resource_availability in all 10 zones tried** (us-central1-a/b/c/f, us-east1-c/d, us-west1-a/b, us-east4-c, europe-west4-a).
+- **Takeaway: GCP GPU capacity is not reliable on demand.** It can't be the only path for anything on the critical path.
