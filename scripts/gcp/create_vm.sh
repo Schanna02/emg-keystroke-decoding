@@ -33,7 +33,7 @@ for zone in $zones; do
       --metadata=install-nvidia-driver=True \
       --max-run-duration="${hours}h" \
       --instance-termination-action=STOP \
-      "${provisioning[@]}"; then
+      ${provisioning[@]+"${provisioning[@]}"}; then
     echo "created $name in $zone (stops itself after ${hours}h)"
     exit 0
   fi
