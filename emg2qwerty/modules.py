@@ -383,6 +383,16 @@ class RecurrentEncoder(nn.Module):
         return outputs
 
 
+def _avg_pool_time(x: torch.Tensor, downsample: int) -> torch.Tensor:
+    """Average non-overlapping groups of `downsample` time steps of a (T, N, C)
+    tensor (a trailing partial group is dropped). Output step j only sees input
+    steps [j*d, (j+1)*d), so padding never leaks into a sequence's valid steps."""
+    if downsample == 1:
+        return x
+    return nn.functional.avg_pool1d(x.permute(1, 2, 0), downsample, downsample).permute(2, 0, 1)
+
+
+
 class HybridEncoder(nn.Module):
     """CNN + RNN: a short `TDSConvEncoder` followed by a `RecurrentEncoder`.
 
@@ -428,14 +438,7 @@ class HybridEncoder(nn.Module):
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         x = self.conv(inputs)  # (T, N, C) -> (T - shrink, N, C)
-        if self.downsample > 1:
-            # Pool non-overlapping groups of `downsample` steps (a trailing
-            # partial group is dropped), so output step j only sees conv steps
-            # [j*d, (j+1)*d): padding never leaks into a sequence's valid steps.
-            x = nn.functional.avg_pool1d(
-                x.permute(1, 2, 0), self.downsample, self.downsample
-            ).permute(2, 0, 1)
-        return self.rnn(x)  # (T', N, out_features)
+        return self.rnn(_avg_pool_time(x, self.downsample))  # (T', N, out_features)
 
     def output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
         """Valid output steps for each sequence's valid input length."""

@@ -13,6 +13,15 @@ batch_size: 32
 num_workers: 4  # Number of workers for dataloading
 train: True  # Whether to train or only run validation and test
 checkpoint: null  # Optional path to checkpoint file
+# Test passes (day 4): the full-session pass feeds each ~19-min test session in
+# one go; the chunked pass uses overlapping windows (spectrogram steps at
+# 125 Hz: 625 = 5 s, the training input length; stride 500 = 4 s). Both are
+# recorded in results.json. Transformer configs turn the full pass off.
+full_session_test: true
+test_chunking:
+  enabled: true
+  window: 625
+  stride: 500
 monitor_metric: val/CER
 monitor_mode: min
 

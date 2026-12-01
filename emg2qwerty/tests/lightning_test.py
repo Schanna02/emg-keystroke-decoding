@@ -126,3 +126,77 @@ def test_ctc_step_with_downsampling_encoder_gives_finite_loss():
     }
     loss = module._step("train", batch)
     assert torch.isfinite(loss)
+
+
+# --- Chunked test pass (day 4) --------------------------------------------------
+
+from torch import nn  # noqa: E402
+
+from emg2qwerty.modules import _avg_pool_time  # noqa: E402
+
+
+class ConvPoolEncoder(nn.Module):
+    """Test-only: 2 TDS blocks then the hybrid's time pooling. Each output only
+    depends on a fixed window of inputs, so chunked == full exactly."""
+
+    def __init__(self, num_features: int, downsample: int = 2) -> None:
+        super().__init__()
+        self.conv = TDSConvEncoder(num_features, (24, 24), 32)
+        self.downsample = downsample
+        self.out_features = num_features
+
+    def forward(self, x):
+        return _avg_pool_time(self.conv(x), self.downsample)
+
+    def output_lengths(self, lengths):
+        return torch.div(lengths - 62, self.downsample, rounding_mode="floor")
+
+
+def _module_with(config, encoder) -> CTCModule:
+    return CTCModule(in_features=528, mlp_features=[384], encoder=encoder,
+                     optimizer=config.optimizer, lr_scheduler=config.lr_scheduler,
+                     decoder=config.decoder).eval()
+
+
+ENCODERS = {
+    "tds": TDS_ENCODER,
+    "hybrid_ds2_conv_only": {"_target_": f"{__name__}.ConvPoolEncoder", "downsample": 2},
+}
+
+
+@pytest.mark.parametrize("name", list(ENCODERS))
+def test_chunked_emissions_equal_full_for_receptive_field_models(config, name):
+    torch.manual_seed(0)
+    module = _module_with(config, ENCODERS[name])
+    x = torch.randn(1700, 1, 2, 16, 33)
+    with torch.no_grad():
+        torch.testing.assert_close(module.chunked_emissions(x, 625, 500), module(x),
+                                   atol=1e-5, rtol=1e-5)
+
+
+@pytest.mark.parametrize("T", [300, 625, 1234])
+def test_chunked_emissions_cover_short_and_ragged_inputs(config, T):
+    module = _module_with(config, TDS_ENCODER)
+    x = torch.randn(T, 1, 2, 16, 33)
+    with torch.no_grad():
+        assert module.chunked_emissions(x, 625, 500).shape == module(x).shape
+
+
+def test_test_step_uses_chunking_when_set(config, monkeypatch):
+    module = _module_with(config, TDS_ENCODER)
+    batch = {
+        "inputs": torch.randn(1300, 1, 2, 16, 33),
+        "targets": torch.randint(0, 90, (20, 1)),
+        "input_lengths": torch.tensor([1300]),
+        "target_lengths": torch.tensor([20]),
+    }
+    with torch.no_grad():
+        full = module._step("test", batch)
+        calls = []
+        original = module.chunked_emissions
+        monkeypatch.setattr(module, "chunked_emissions",
+                            lambda *a, **k: calls.append(1) or original(*a, **k))
+        module.test_chunking = (625, 500)
+        chunked = module._step("test", batch)
+    assert calls, "test step did not use chunked emissions"
+    torch.testing.assert_close(chunked, full, atol=1e-4, rtol=1e-4)

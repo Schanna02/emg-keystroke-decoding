@@ -75,7 +75,7 @@ def test_format_entry_contains_template_fields(tmp_path):
         "Commit:",
         "Command:",
         "val/CER: 31.20",
-        "test/CER: 33.00 (recorded, not used for decisions)",
+        "test/CER: full session 33.00, chunked n/a (recorded, not used for decisions)",
         "TODO",
         "01:02",  # 3725 s train time as hh:mm
         "Command: scripts/run_experiment.sh tds/r05 model=tds optimizer.lr=3e-3\n",
@@ -107,3 +107,27 @@ def test_run_experiment_refuses_finished_run(tmp_path):
     )
     assert proc.returncode != 0
     assert "already finished" in proc.stderr
+
+
+def test_build_results_records_chunked_test(tmp_path):
+    repo = _make_repo(tmp_path)
+    results = build_results(
+        val_metrics=[{"val/CER": 31.2}], test_metrics=[{"test/CER": 33.0}],
+        best_checkpoint="", num_params=1, train_seconds=0.0, max_epochs=40,
+        overrides=[], repo=repo, test_chunked_metrics=[{"test/CER": 32.1}],
+    )
+    assert results["test_cer"] == 33.0
+    assert results["test_chunked_cer"] == 32.1
+    assert results["test_chunked_metrics"] == [{"test/CER": 32.1}]
+
+
+def test_format_entry_handles_missing_full_test(tmp_path):
+    repo = _make_repo(tmp_path)
+    results = build_results(
+        val_metrics=[{"val/CER": 31.2}], test_metrics=None,
+        best_checkpoint="", num_params=1, train_seconds=0.0, max_epochs=40,
+        overrides=[], repo=repo, test_chunked_metrics=[{"test/CER": 32.1}],
+    )
+    assert results["test_cer"] is None
+    entry = format_entry(results, 1, "x", "2026-12-01", "logs/transformer/a")
+    assert "n/a" in entry and "32.10" in entry

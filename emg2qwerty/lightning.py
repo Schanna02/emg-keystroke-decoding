@@ -157,6 +157,9 @@ class CTCModule(pl.LightningModule):
     ) -> None:
         super().__init__()
         self.save_hyperparameters()
+        # (window, stride) in spectrogram steps; when set, the test step runs
+        # the model on overlapping chunks instead of the whole session at once.
+        self.test_chunking: tuple[int, int] | None = None
 
         num_features = self.NUM_BANDS * mlp_features[-1]
         encoder_module = instantiate(encoder, num_features=num_features)
@@ -213,6 +216,42 @@ class CTCModule(pl.LightningModule):
             return encoder.output_lengths(input_lengths)
         return input_lengths - (T_in - T_out)
 
+    def chunked_emissions(
+        self, inputs: torch.Tensor, window: int, stride: int
+    ) -> torch.Tensor:
+        """Emissions for a long input computed on overlapping windows.
+
+        Windows of ``window`` steps start every ``stride`` steps (both rounded
+        down to multiples of the encoder's time downsampling, so chunk outputs
+        line up with the full-input outputs). Each output step is taken from
+        the chunk in which it is most central: the boundary between two
+        neighbouring chunks is the middle of their overlap.
+        """
+        encoder = self.model[3]
+        d = getattr(encoder, "downsample", 1)
+        window, stride = window - window % d, stride - stride % d
+        T = inputs.shape[0]
+        offsets = list(range(0, max(T - window, 0) + 1, stride))
+        last = max(T - window, 0)
+        last -= last % d
+        if offsets[-1] < last:
+            offsets.append(last)
+
+        chunks = [(o // d, self.model(inputs[o : o + window])) for o in offsets]
+        if hasattr(encoder, "output_lengths"):
+            total = int(encoder.output_lengths(torch.tensor([T]))[0])
+        else:  # encoder only trims its receptive field: same trim per chunk
+            total = T - (min(window, T) - chunks[0][1].shape[0])
+        pieces, lo = [], 0
+        for k, (start, emissions) in enumerate(chunks):
+            if k + 1 < len(chunks):
+                hi = (start + emissions.shape[0] + chunks[k + 1][0]) // 2
+            else:
+                hi = total
+            pieces.append(emissions[lo - start : hi - start])
+            lo = hi
+        return torch.cat(pieces)
+
     def _step(
         self, phase: str, batch: dict[str, torch.Tensor], *args, **kwargs
     ) -> torch.Tensor:
@@ -222,7 +261,10 @@ class CTCModule(pl.LightningModule):
         target_lengths = batch["target_lengths"]
         N = len(input_lengths)  # batch_size
 
-        emissions = self.forward(inputs)
+        if phase == "test" and self.test_chunking is not None:
+            emissions = self.chunked_emissions(inputs, *self.test_chunking)
+        else:
+            emissions = self.forward(inputs)
 
         emission_lengths = self.emission_lengths(
             input_lengths, T_in=inputs.shape[0], T_out=emissions.shape[0]

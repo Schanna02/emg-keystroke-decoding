@@ -124,11 +124,21 @@ def main(config: DictConfig):
     val_metrics = trainer.validate(module, datamodule)
     # Test feeds whole sessions at once, which MPS gets wrong (see utils)
     test_trainer = utils.trainer_for_test(trainer)
-    test_metrics = test_trainer.test(module, datamodule)
+    test_metrics = None
+    if config.full_session_test:
+        test_metrics = test_trainer.test(module, datamodule)
+    # Chunked test: overlapping windows instead of one pass over the session,
+    # so every model (including the Transformer) is tested the same way
+    test_chunked_metrics = None
+    if config.test_chunking.enabled:
+        module.test_chunking = (config.test_chunking.window, config.test_chunking.stride)
+        test_chunked_metrics = test_trainer.test(module, datamodule)
+        module.test_chunking = None
 
     results = {
         "val_metrics": val_metrics,
         "test_metrics": test_metrics,
+        "test_chunked_metrics": test_chunked_metrics,
         "best_checkpoint": trainer.checkpoint_callback.best_model_path,
     }
     pprint.pprint(results, sort_dicts=False)
@@ -143,6 +153,7 @@ def main(config: DictConfig):
         max_epochs=config.trainer.max_epochs,
         overrides=list(HydraConfig.get().overrides.task),
         repo=Path(working_dir),
+        test_chunked_metrics=test_chunked_metrics,
     )
     record["test_device"] = type(test_trainer.accelerator).__name__
     run_dir.joinpath("results.json").write_text(json.dumps(record, indent=2))
