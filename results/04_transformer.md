@@ -44,6 +44,30 @@ Sweep on the same checkpoint (LSTM F1, `rnn/mac_lstm_dropfix_final_150ep`):
 
 ## Runs
 
+All three 40-epoch screens run on the Mac (M4 Pro, MPS), sharing the GPU with the hybrid GRU final. Test is chunked only (window 625, stride 250); per the 2-point rule only val/CER is used for decisions.
+
+### Run T1 (B): conv + Transformer, lr 1e-3, 40 epochs, Mac        (2026-12-01)
+- Config: `model=conv_transformer` (2 TDS blocks → 2× downsample → 3 pre-LN Transformer layers, d 256)
+- Commit: d2dc7cb (clean)    Log dir: logs/transformer/mac_conv_transformer_40ep
+- Command: scripts/run_experiment.sh transformer/mac_conv_transformer_40ep model=conv_transformer trainer.max_epochs=40
+- Params: 5,403,859    Epochs: 40 (best: epoch 39)    Train time: 00:37 (10:38–11:16)
+- val/CER: **15.95**    test/CER: chunked 17.22
+- Takeaway: **ties the hybrid GRU** (H3, 15.11, same conv front end and downsample). With everything else equal, attention ≈ recurrence here. Still improving at epoch 39.
+
+### Run T2 (C): conv + Conformer, lr 1e-3, 40 epochs, Mac        (2026-12-01)
+- Config: `model=conformer` (2 TDS blocks → 2× downsample → 2 Conformer layers, d 224, kernel 31)
+- Commit: a69376e (clean)    Log dir: logs/transformer/mac_conformer_40ep
+- Command: scripts/run_experiment.sh transformer/mac_conformer_40ep model=conformer trainer.max_epochs=40
+- Params: 5,341,715    Epochs: 40 (best: epoch 37)    Train time: 00:38 (11:16–11:54)
+- val/CER: **13.07**    test/CER: chunked 14.50
+- Takeaway: **best 40-epoch result of the project.** 2.9 better than B (a real difference by the 2-point rule) and 2.0 better than the hybrid (borderline). Convolution inside each attention block is what helps: local patterns from the conv module + long-range context from attention.
+
+### Run T3 (A): plain Transformer, lr 1e-3, 40 epochs, Mac        (2026-12-01, running)
+- Config: `model=transformer` (front end → linear → 6 pre-LN layers, d 256, no conv, no downsample)
+- Commit: a69376e    Log dir: logs/transformer/mac_transformer_40ep    Started 11:54
+- Status at 14:00: **epoch 5 of 40, val/CER still 100%** (blank plateau). Very slow: ~15 min/epoch vs ~1 min for B and C, because it attends over all ~625 steps with 6 layers (B and C attend over ~300 steps with 2–3 layers) and it shares the GPU with the hybrid final. Projected to finish late tonight.
+- Early read: consistent with H3 (attention alone struggles on little data). Per the design, if it is still on the plateau at 40 epochs, that gets reported and it gets one longer run so "slow start" isn't mistaken for "bad model".
+
 ## Ideas not tried
 - Relative positional encoding (Conformer papers use it; torchaudio's Conformer has none, so we add sinusoidal positions).
 - Padding masks; longer warmup for A if it is slow to start.

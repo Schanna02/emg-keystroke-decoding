@@ -95,6 +95,16 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
   - **Ruling: use downsample 2 for the hybrid finals.** The tie rule says keep the default (d = 1), but d = 2 is at least as good and is what makes a 150-epoch GRU hybrid fit on the Mac (~8 h vs ~16 h). Cost if wrong: at most ~1 point of CER if d = 2 is actually slightly worse at 150 epochs; the GCP final (`hybrid/gcp_hgru_ds2_final_150ep`) and d = 3 (`gcp_hgru_ds3_40ep`, running) will show it.
   - Mac final `hybrid/mac_hgru_ds2_final_150ep` started 09:43 (1.34 s/step ≈ 7.8 h).
 
+### Run H4: hybrid GRU, downsample 3, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change from Run H3: `module.encoder.downsample=3`
+- Hardware: GCP NVIDIA L4; test on CUDA    Log dir: logs/hybrid/gcp_hgru_ds3_40ep (on emg-alt's disk; finished 10:09 PST, exit 0)
+- Command: scripts/run_experiment.sh hybrid/gcp_hgru_ds3_40ep model=hybrid_gru trainer.max_epochs=40 module.encoder.downsample=3
+- val/CER: **14.82**    test/CER: 15.00 (full session)
+- Diagnosis / takeaway:
+  - Ties d = 2 (15.11) by the 2-point rule; both are a bit better than no downsampling (16.39). Downsampling clearly doesn't hurt the hybrid: 30 GRU steps per second are plenty for typing.
+  - **Ruling: the finals keep d = 2** (already running when this came in). Restarting a 7.8 h final for a 0.3-point tie isn't worth it. Cost if wrong: ~0.3 points.
+  - Full run details (params, train time) to be filled in when emg-alt's logs are fetched.
+
 ### Speed of the hybrid on the Apple GPU (Dec 1)
 Measured training-step time on MPS (batch 32, 4 s windows, compute only):
 
