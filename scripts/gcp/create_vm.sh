@@ -13,7 +13,7 @@ set -euo pipefail
 name=${1:?name}
 hours=${2:?max_hours}
 model=${3:-standard}
-family=${GCP_IMAGE_FAMILY:-common-cu124-ubuntu-2204-py310}
+family=${GCP_IMAGE_FAMILY:-common-cu129-ubuntu-2204-nvidia-580}
 zones=${GCP_ZONES:-us-central1-a us-central1-b us-central1-c}
 
 provisioning=()
