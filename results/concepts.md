@@ -131,3 +131,33 @@ Plain-language explanations of every technique in the code, so each can be expla
 ### Reproducible runs
 - **What:** `scripts/run_experiment.sh` runs training from a separate copy of the code pinned to the current commit. `results.json` records the commit, hardware, settings and results.
 - **Why:** every number in the report can be traced back to the exact code that produced it, and editing code while a run trains can't change that run.
+
+---
+
+## Recurrent models (day 2)
+
+### RNN, LSTM and GRU
+- **What:** a recurrent neural network (RNN) reads a sequence one time step at a time and keeps a **hidden state**, a running summary of what it has seen so far. Each step combines the new input with that state.
+  - **LSTM** (Long Short-Term Memory) adds a separate memory cell and three **gates** (input, forget, output). They are small learned switches deciding what to write, keep and read, which lets information survive over hundreds of steps.
+  - **GRU** (Gated Recurrent Unit) is a lighter version with two gates and no separate cell. It has fewer parameters per unit and often works about as well.
+- **Why here:** TDS sees about 1 s of signal at a time. An RNN's state can carry context across the whole 4-second window (500 steps at 125 Hz), for example how the previous key was pressed. That's hypothesis H1.
+- **Where:** `RecurrentEncoder` in `emg2qwerty/modules.py` (wraps `nn.LSTM` / `nn.GRU`); configs `config/model/lstm.yaml` and `gru.yaml`.
+
+### Bidirectional
+- **What:** run one RNN forward in time and a second one backward, then concatenate their outputs at each step. Every output then sees both past and future context.
+- **Why here:** we decode offline (whole recordings), so future context is allowed, and it helps because a key's muscle activity overlaps the next key's. A real-time keyboard would need a forward-only model.
+- **Where:** `bidirectional: true` in the configs. The output size doubles (2 × 256 = 512 for the LSTM).
+
+### Size matching
+- **What:** the LSTM (3 layers × 256 per direction, 5.26M parameters) and GRU (3 × 300, 5.17M) encoders are sized within 10% of the TDS encoder (4.81M).
+- **Why:** if the new model were simply bigger, a better CER could come from size, not architecture. A test enforces the match (`emg2qwerty/tests/modules_test.py`).
+
+### Gradient clipping
+- **What:** if the gradient's overall size (norm) exceeds a threshold (1.0), it's scaled down to that threshold before the update.
+- **Why here:** RNNs multiply through many time steps, so gradients can occasionally "explode" to huge values and wreck the weights in one step. Clipping is the standard safeguard.
+- **Where:** `trainer.gradient_clip_val: 1.0` in the LSTM/GRU configs.
+
+### Dropout
+- **What:** during training, randomly zero a fraction (20%) of the values passed between stacked layers. At test time nothing is dropped.
+- **Why here:** with about 4 hours of data from one person, a 5M-parameter model can memorize the training sessions. Dropout forces it not to rely on any single unit, which reduces overfitting.
+- **Where:** `dropout: 0.2` in the configs (applied between the 3 recurrent layers).
