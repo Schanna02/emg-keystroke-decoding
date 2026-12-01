@@ -14,15 +14,19 @@ num_workers: 4  # Number of workers for dataloading
 train: True  # Whether to train or only run validation and test
 checkpoint: null  # Optional path to checkpoint file
 # Test passes (day 4): the full-session pass feeds each ~19-min test session in
-# one go; the chunked pass uses overlapping windows (spectrogram steps at
-# 125 Hz: 625 = 5 s, the training input length; stride 500 = 4 s). Both are
-# recorded in results.json. The full pass is on unless a model config sets
-# `full_session_test: false` (the Transformer configs do; it isn't set here
-# because this file's own keys would override the model config's).
+# one go; the chunked pass uses overlapping windows of 625 spectrogram steps
+# (5 s at 125 Hz, the training input length) every 250 steps, keeping only each
+# window's middle 2.5 s. A bidirectional model is unreliable within ~1 s of a
+# window edge: with stride 500 (0.5 s margins) the LSTM final's test CER was
+# 23.00 vs 15.24 full-session (extra insertions at the seams); with stride 250
+# it is 15.19 (results/04_transformer.md, "Choosing the chunk settings").
+# Both passes are recorded in results.json. The full pass is on unless a model
+# config sets `full_session_test: false` (the Transformer configs do; it isn't
+# set here because this file's own keys would override the model config's).
 test_chunking:
   enabled: true
   window: 625
-  stride: 500
+  stride: 250
 monitor_metric: val/CER
 monitor_mode: min
 

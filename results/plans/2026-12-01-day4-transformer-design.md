@@ -62,3 +62,8 @@ Add the fourth architecture (attention) and find out **what attention needs to w
 
 ## Anti-goals
 - A Transformer number measured under different test conditions than the others without saying so (C9). This is the reason everything gets tested chunked.
+
+## Ruling (Dec 1, during Task 4): chunk stride 250, not 500
+- Re-testing the LSTM final chunked with window 625 / stride 500 gave test CER 23.00 vs 15.24 full-session (insertions 11.6 vs 2.6). Sweep on the same checkpoint: 1250/1000 → 15.39, 2500/2000 → 15.13, 625/375 → 15.52, **625/250 → 15.19**.
+- Cause: a bidirectional model is unreliable within ~1 s of a window edge, so a 0.5 s margin keeps bad outputs. The number of seams is not the issue.
+- Decision: **window 625 (= training input length, safe for the Transformer's positional encoding), stride 250** (1.5 s margins). TDS is unaffected (chunked = full exactly). Cost: 2.5× the test compute, a few minutes on CPU.
