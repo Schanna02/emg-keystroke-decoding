@@ -14,6 +14,7 @@
 set -uo pipefail
 vm=${1:?vm}; zone=${2:?zone}; hours=${3:?max_hours}; queue=${4:?queue}
 interval=${5:-15}; give_up=${6:-48}
+alt_vm=${GCP_ALT_VM:-emg-alt}
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 here=$(cd "$(dirname "$0")" && pwd)
 alt_zones=${GCP_ALT_ZONES:-us-central1-a us-central1-b us-central1-c us-east4-a us-east4-c us-west1-a us-west1-b us-east1-c europe-west4-a europe-west4-b}
@@ -34,11 +35,11 @@ while (( $(date +%s) < deadline )); do
   fi
   for z in $alt_zones; do
     [[ "$z" == "$zone" ]] && continue
-    if GCP_ZONES="$z" "$here/create_vm.sh" emg-worker "$hours" >/dev/null 2>&1; then
-      log "created emg-worker in $z (fresh VM; setup downloads data)"
-      "$here/start_queue.sh" emg-worker "$z" "$hours" "$queue" && log "queue launched" && exit 0
-      log "queue launch failed; stopping emg-worker"
-      gcloud compute instances stop emg-worker --zone="$z" >/dev/null 2>&1
+    if GCP_ZONES="$z" "$here/create_vm.sh" "$alt_vm" "$hours" >/dev/null 2>&1; then
+      log "created $alt_vm in $z (fresh VM; setup downloads data)"
+      "$here/start_queue.sh" "$alt_vm" "$z" "$hours" "$queue" && log "queue launched" && exit 0
+      log "queue launch failed; stopping $alt_vm"
+      gcloud compute instances stop "$alt_vm" --zone="$z" >/dev/null 2>&1
       exit 1
     fi
   done
