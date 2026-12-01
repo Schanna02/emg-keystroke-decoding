@@ -4,7 +4,7 @@
 - **Due:** Monday, Dec 7, 2026, 11:59 PM PST
 - **Plan written:** Sunday, Nov 30, 2026
 - **Subject:** #89335547 only, using the course splits in `config/user/single_user.yaml` (16 train / 1 val / 1 test session)
-- **Status:** Agreed in brainstorming. One build decision is still open (see section 10).
+- **Status:** Agreed in brainstorming. Code structure decided (section 10).
 
 This file records what we decided, why, and what we gave up. If something changes later, add a dated note under section 12 instead of rewriting history.
 
@@ -24,7 +24,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 **Goals**
 - Train, tune and compare 4 architectures: TDS (baseline), LSTM or GRU (required recurrent), CNN+RNN hybrid, Transformer.
 - Run (d) on TDS, the best RNN-type model, and the Transformer.
-- Run (b) on the best model, if the schedule allows.
+- Run (b) on the best model. Required by Samir's decision on Nov 30; no longer optional.
 - Save every run in `results/` so the report can be written from it.
 - Samir can explain every concept used in the code (`results/concepts.md`).
 
@@ -67,13 +67,20 @@ We're completing the course's required **architecture comparison (a)** plus two 
 | 2 | Tue Dec 2 | **LSTM/GRU** (required recurrent). Finish the GCP setup with a short test run. |
 | 3 | Wed Dec 3 | **CNN+RNN hybrid** |
 | 4 | Thu Dec 4 | **Transformer**, including chunked test inference |
-| 5 | Fri Dec 5 | **(d) data efficiency** runs, the **GCP final comparison** (4 models × 3 seeds) in parallel, and **(b) augmentation ablation** if on schedule |
+| 5 | Fri Dec 5 | On GCP in parallel: remaining **(d) data efficiency** runs, **(b) augmentation ablation** on the best model, and the **final comparison** (4 models × 3 seeds) |
 | 6 | Sat Dec 6 | Write-up: figures, tables, draft |
 | 7 | Sun Dec 7 | Finish the write-up, buffer for reruns, submit before 11:59 PM PST |
 
 **Working mode:** while Claude builds, trains and records one architecture in the background, Samir plans the next one with Claude. Long runs go overnight where possible.
 
-**If behind schedule:** drop (b) first, then reduce GCP seeds from 3 to 2. Never drop (a) or (d).
+**Parallelism:** Samir has the time; the limit is the laptop, which runs **one training job at a time** (two concurrent jobs would share the same GPU and each run at about half speed). So:
+- The **Mac** runs the day's architecture work (sequential tuning).
+- **GCP** takes anything that can run in parallel once it's set up (day 2):
+  - (d) TDS subsets from day 2;
+  - (d) runs for the RNN-type model and the Transformer as each one is finalized;
+  - (b) and the final comparison on day 5.
+
+**If behind schedule:** first reduce GCP seeds from 3 to 2, then cut (d) to 3 points per curve (4 / 8 / 16 sessions). Never drop (a), (b) or (d).
 
 ---
 
@@ -228,7 +235,7 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 | C4 | Select on validation only (1 session, 14 min) | An honest test score | The val set is small and noisy, so close calls need seed repeats |
 | C5 | 3 seeds only for final models | Affordable error bars on headline claims | Tuning decisions are single-seed, apart from close calls |
 | C6 | (d) with whole-session subsets (4/8/12/16) | No leakage between sessions; realistic "fewer recording days" | Only 4 points per curve; date coverage varies by subset |
-| C7 | (b) optional and run only on the best model | Protects the deadline | If dropped, there's only one extra direction (still meets the requirement); results may not hold for other architectures |
+| C7 | (b) run only on the best model, using GCP for parallel runs | Keeps (b) in the plan without slowing Mac development | Results may not hold for other architectures; depends on GCP being set up by day 2 |
 | C8 | Greedy CTC decoding only, no kenlm language model | Works now. kenlm can't be built until Xcode Command Line Tools are reinstalled. | Lower CER than an LM decoder could reach. Same for all models, so the comparison stays fair. |
 | C9 | Chunked test inference for the Transformer | Makes full-session testing possible | Test conditions differ slightly from TDS/RNN, which must be stated in the report |
 | C10 | Roughly matched parameter counts | Wins reflect architecture, not size | Some architectures may perform better at sizes we don't try |
@@ -236,9 +243,9 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 
 ---
 
-## 10. Open decision: how the model code is built
+## 10. Decision: how the model code is built
 
-To be decided before day 2. The options:
+**Decided Nov 30: option 2**, Claude's recommendation, accepted by Samir. The options considered:
 
 1. **One Lightning module per architecture**, with its own config file in `config/model/`. Each is self-contained and easy to explain, but there is some duplicated training code.
 2. **One generic CTC module with interchangeable encoders.** The shared front end (spectrogram normalization + rotation-invariant MLP) and CTC head are written once, and the encoder is picked in the config (`tds | lstm | gru | hybrid | transformer`).
@@ -246,14 +253,15 @@ To be decided before day 2. The options:
    - Slightly more refactoring up front.
 3. **Separate scripts outside the repo's training system.** Fastest to hack, but loses Hydra configs, logging and checkpointing. Not recommended.
 
-**Claude's recommendation: option 2.** Only the encoder changes between models, which is exactly the claim the comparison makes. It's also the easiest structure to describe in the Methods section.
+**Why option 2:** only the encoder changes between models, which is exactly the claim the comparison makes. It's also the easiest structure to describe in the Methods section.
+
+- **What it touches:** `emg2qwerty/lightning.py` (generalize `TDSConvCTCModule`), `emg2qwerty/modules.py` (new encoders), `config/model/` (one config per architecture).
+- **Check:** the TDS run through the generic module must match the original module's results within seed noise, so the baseline stays valid.
 
 ---
 
 ## 11. Still open
 
-- Team size and hours available this week. This decides how much runs in parallel and whether (b) stays in.
-- Section 10, the code structure.
 - Exact GCP machine type, chosen during GCP setup.
 - Uncommitted fix: `emg2qwerty/decoder.py` makes the kenlm import optional, which training needs on this Mac. It should be committed before day 1 runs so every run maps to a commit.
 
@@ -262,3 +270,7 @@ To be decided before day 2. The options:
 ## 12. Change log
 
 - 2026-11-30: Plan created from the brainstorming session.
+- 2026-11-30:
+  - Code structure decided: generic module with swappable encoders (section 10).
+  - (b) is no longer optional.
+  - Samir has time, so the constraint is laptop compute: parallel work moves to GCP from day 2, and the fallback order is updated.
