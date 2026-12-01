@@ -8,6 +8,7 @@
 set -uo pipefail
 queue=${1:?queue file}
 cd ~/emg2qwerty
+mkdir -p logs
 done_count=0
 idle_since=""
 while true; do
@@ -21,7 +22,8 @@ while true; do
   echo "=== $(date -u +%FT%TZ) start: $line"
   # shellcheck disable=SC2086
   scripts/run_experiment.sh $line num_workers=8 > "logs/queue_$(echo "$line" | cut -d' ' -f1 | tr / _).log" 2>&1
-  echo "=== $(date -u +%FT%TZ) exit $?: $line"
+  status=$?
+  echo "=== $(date -u +%FT%TZ) exit $status: $line"
   done_count=$((done_count + 1))
 done
 echo "=== $(date -u +%FT%TZ) queue empty for 15 min, powering off"
