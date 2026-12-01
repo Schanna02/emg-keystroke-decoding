@@ -9,7 +9,7 @@
 | 2026-11-30 | emg-bench (g2-standard-4, L4, on-demand, europe-west4-c) | 0.25 (19:17–19:32 PST) | ~$0.78 | ~$0.20 | ~$0.20 | Setup + L4 speed benchmark (done; VM stopped) |
 | 2026-11-30 | emg-bench as g2-standard-8, then g2-standard-16 (L4) | ~0.35 (03:52–04:10 UTC) | ~$0.9–1.3 | ~$0.40 | ~$0.60 | CPU-count speed test + 2-jobs-on-1-GPU test |
 | 2026-11-30 | emg-bench g2-standard-8, queue smoke test | ~0.1 (VM powered itself off) | ~$0.9 | ~$0.10 | ~$0.70 | Test of start → run → auto-power-off; result not yet fetched (zone out of L4s on restart) |
-| queued 2026-11-30 | queue 1 (`scripts/gcp/queues/q1_tds_lr_and_d.txt`): 3 × 40-ep TDS lr runs + 3 × (d) subsets, g2-standard-8 L4 | est. ~2 (hard stop 3) | ~$0.95 | **est. ~$2.50** | est. ~$3.20 | Starts automatically when a GPU frees up (retry loop every 15 min, gives up after 48 h) |
+| queued 2026-11-30 | queue 1 (`scripts/gcp/queues/q1_tds_lr_and_d.txt`): 1 × 40-ep TDS (lr 1e-3) + 3 × (d) subsets, g2-standard-8 L4 | est. ~1.3 (hard stop 3) | ~$0.95 | **est. ~$1.60** | est. ~$2.30 | Starts automatically when a GPU frees up (retry loop every 15 min, gives up after 48 h) |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
