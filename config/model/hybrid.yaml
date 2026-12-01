@@ -12,6 +12,7 @@ module:
     kernel_width: 32
     cell: lstm
     hidden_size: 192  # per direction; ~4.8M encoder params, like TDS
+    downsample: 1  # average-pool time by this factor before the RNN (1 = off)
     num_layers: 2
     bidirectional: true
     dropout: 0.2

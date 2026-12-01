@@ -101,7 +101,7 @@ def _hybrid_module(downsample: int):
     root = Path(__file__).resolve().parents[2]
     with initialize_config_dir(config_dir=str(root / "config"), version_base=None):
         config = compose("base", overrides=[
-            "model=hybrid", f"+module.encoder.downsample={downsample}",
+            "model=hybrid", f"module.encoder.downsample={downsample}",
             "module.encoder.hidden_size=16", "module.encoder.num_layers=1"])
     return instantiate(config.module, optimizer=config.optimizer,
                        lr_scheduler=config.lr_scheduler, decoder=config.decoder,
