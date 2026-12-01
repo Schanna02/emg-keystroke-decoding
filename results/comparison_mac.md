@@ -4,9 +4,11 @@
 - **Use:** compare against [comparison_gcp.md](comparison_gcp.md) to check that the ranking holds on different hardware.
 - **Train time:** comparable only within this table.
 
-| Architecture | Params | Final run | val/CER | test/CER | Train time |
-|---|---|---|---|---|---|
-| TDS (baseline) | 5.29 M | tds/final_150ep_bnfix (F2) | 18.54 | 21.44 | 2.0 h |
-| LSTM (Mac; GRU too slow on MPS) | 5.71 M | rnn/mac_lstm_dropfix_final_150ep (F1) | 14.33 | 15.24 | 2.0 h |
-| CNN + RNN hybrid | — | — | — | — | — |
-| Transformer | — | — | — | — | — |
+| Architecture | Params | Final run | val/CER | test/CER (full session) | test/CER (chunked) | Train time |
+|---|---|---|---|---|---|---|
+| TDS (baseline) | 5.29 M | tds/final_150ep_bnfix (F2) | 18.54 | 21.44 | 21.44 | 2.0 h |
+| LSTM (Mac; GRU too slow on MPS) | 5.71 M | rnn/mac_lstm_dropfix_final_150ep (F1) | 14.33 | 15.24 | 15.19 | 2.0 h |
+| CNN + RNN hybrid | — | — | — | — | — | — |
+| Transformer | — | — | — | n/a (too long) | — | — |
+
+- **Test columns:** "full session" feeds the ~19-min test session in one pass (the original setup); "chunked" uses overlapping 5 s windows (stride 2 s, keeping the middle 2.5 s), the only option for the Transformer. Chunked = full for TDS exactly; for the LSTM they differ by 0.05.

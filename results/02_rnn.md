@@ -122,6 +122,7 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
   - **The dropout bug cost 8.5 points** at 150 epochs (F0 22.84 → F1 14.33).
   - The test gap is small (+0.9; TDS +2.9): seeing the whole window in both directions may make the LSTM less sensitive to the full-session test input.
   - Best epoch 133 of 150: still slowly improving near the end.
+- **Chunked re-test** (`retest/lstm_final_chunked_s250`, commit c2378c4): test/CER full **15.24**, chunked **15.19** (window 625, stride 250). With the first setting (stride 500, `retest/lstm_final_chunked`) it was 23.00, which is how the chunk-margin problem was found (`04_transformer.md`).
 
 ## Ideas not tried
 

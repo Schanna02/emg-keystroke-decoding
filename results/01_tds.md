@@ -141,7 +141,10 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
 - val/CER: **19.36**    test/CER: 21.22
 - Diagnosis / takeaway: **Mac (18.54) and GCP (19.36) agree within 0.8** now that the MPS BatchNorm bug is fixed (before the fix, the gap was 6 points at 40 epochs). Confirms the Mac TDS numbers are trustworthy.
 
-## Ideas not tried
+### Re-test of Run F2 with the chunked test pass        (2026-12-01)
+- Command: scripts/run_experiment.sh retest/tds_final_chunked model=tds train=False "checkpoint='<F2 best checkpoint>'"    Commit: 96ada20 (clean)    Log dir: logs/retest/tds_final_chunked
+- val/CER 18.54 (reproduced), test/CER full session **21.44**, chunked **21.44**: identical, as expected for a model whose outputs depend only on a fixed input window. (Run with the first chunk setting, window 625 / stride 500; the stride doesn't matter for TDS.)
+
 
 - ~~Learning rate 2e-3 or 5e-4 at 40 epochs~~ → **scheduled** as Runs 6–7 on the Mac, right after the 150-epoch final (Nov 30). Compared against Run 2 (lr 1e-3, 40 ep, Mac).
 - ~~Shorter warmup for short runs~~ → **dropped** (Nov 30). It only mattered for 15-epoch tuning runs, which are no longer used (tuning is now 40 epochs), and 10 warmup epochs is only 7% of a 150-epoch final.
