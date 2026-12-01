@@ -345,3 +345,8 @@ Nothing is open.
   - Added section 7a: prices, estimate, guardrails, cut order.
   - Final seeds staggered from day 2 in case of a 1-GPU quota.
   - Added C12.
+- 2026-11-30: GCP credit source changed to the **$300 free trial** (upgraded to paid so GPUs work), because the $50 coupon link couldn't be found.
+  - The $45 cap and all guardrails are unchanged.
+  - The budget excludes credits, so alerts fire on real usage.
+- 2026-11-30: Found that the Apple GPU (MPS) gives wrong results on the full-session test pass (test CER 457% vs 28.4% on CPU).
+  - The test pass now runs on CPU for Mac runs (see `01_tds.md` Run 1b).
