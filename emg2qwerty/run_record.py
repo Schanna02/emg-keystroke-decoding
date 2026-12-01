@@ -79,7 +79,9 @@ def format_entry(
 ) -> str:
     """Render a run as the entry format in results/project_plan.md section 6."""
     run_name = log_dir.rstrip("/").split("logs/", 1)[-1]
-    command = " ".join(["scripts/run_experiment.sh", run_name, *results["overrides"]])
+    # dataset.root is added by the launcher itself, so leave it out
+    overrides = [o for o in results["overrides"] if not o.startswith("dataset.root=")]
+    command = " ".join(["scripts/run_experiment.sh", run_name, *overrides])
     commit = results["commit"]
     if results["dirty"]:
         commit += "  WARNING: uncommitted changes, code may not match this commit"

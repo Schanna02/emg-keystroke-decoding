@@ -36,7 +36,7 @@ def _results(tmp_path: Path, **overrides) -> dict:
         num_params=5_300_000,
         train_seconds=3725.0,
         max_epochs=40,
-        overrides=["model=tds", "optimizer.lr=3e-3"],
+        overrides=["dataset.root=/repo/data", "model=tds", "optimizer.lr=3e-3"],
         repo=repo,
     )
     results.update(overrides)
@@ -78,6 +78,7 @@ def test_format_entry_contains_template_fields(tmp_path):
         "test/CER: 33.00 (recorded, not used for decisions)",
         "TODO",
         "01:02",  # 3725 s train time as hh:mm
+        "Command: scripts/run_experiment.sh tds/r05 model=tds optimizer.lr=3e-3\n",
     ]:
         assert field in entry, field
     assert "WARNING" not in entry

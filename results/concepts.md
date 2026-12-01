@@ -1,0 +1,115 @@
+# Concepts used in this project
+
+Plain-language explanations of every technique in the code, so each can be explained if asked. Each entry covers **what** it is, **why** it helps here, and **where** it lives in the code. New entries are added whenever a technique enters the code.
+
+---
+
+## The task and how it's measured
+
+### CER (character error rate), and how it differs from accuracy
+- **What:** the minimum number of single-character edits (substitutions **S**, deletions **D**, insertions **I**) needed to turn the predicted text into the true text, divided by the number of true characters **N**:
+
+  CER = (S + D + I) / N
+
+  **Lower is better.** It can exceed 100% because a model can insert more junk than there are true characters, which is common early in training.
+- **Not 100 − accuracy:** accuracy (homework) counts how often a fixed-length prediction is right. Here the predicted and true sequences can have different lengths, so we count edits instead. 30% CER means roughly 70% of characters are right.
+- **Why here:** it's the metric the course grades on and the one used in the emg2qwerty paper.
+- **Where:** `emg2qwerty/metrics.py` (`CharacterErrorRates`, using `Levenshtein.editops`). Logged as `val/CER` and `test/CER`.
+
+### Validation vs test selection
+- **What:**
+  - **Validation (1 session, 14 min):** used for every decision (learning rate, model size, which architecture).
+  - **Test (1 different session, 19 min):** looked at only to report the final models.
+- **Why:** if you keep tweaking until the test score looks good, you've tuned to the test set and its score no longer measures how well the model generalizes. The PDF requires this split.
+- **Where:** splits in `config/user/single_user.yaml`. Every run records both numbers, but entries mark test as "not used for decisions".
+- **Detail:**
+  - validation is scored on 4-second windows, the same as training;
+  - **test feeds the whole 19-minute session in one pass** (`emg2qwerty/lightning.py`, `test_dataloader`).
+
+  Models that only look at local context (TDS) don't care about this; models that carry long-range state (RNNs) might.
+
+### Seeds and run-to-run noise
+- **What:** a seed fixes the random choices: initial weights, data shuffling, augmentation. Two runs that differ only in seed still give different CERs.
+- **Why it matters:** a 1-point CER difference between two settings may be just noise. Our rule: **≥ 2.0 points** counts as a real difference; anything smaller is a tie or gets rerun with another seed. The final comparison uses 3 seeds and reports mean ± std.
+- **Where:** `seed: 1501` in `config/base.yaml`; `pl.seed_everything` in `emg2qwerty/train.py`.
+
+---
+
+## Input processing
+
+### Log spectrogram
+- **What:** the raw signal (2000 samples/s per electrode) is cut into short overlapping slices. For each slice, a Fourier transform measures how much energy there is at each frequency, and the result is put on a log scale.
+- **Settings here:** `n_fft=64` gives 33 frequency bins; `hop_length=16` gives one slice every 8 ms, which reduces 2000 samples/s to 125 time steps/s.
+- **Why:** muscle activity shows up as bursts of energy in particular frequency bands. A spectrogram exposes that directly, and the 16× reduction in time steps makes training much cheaper. The log scale tames the huge range of signal strengths.
+- **Where:** `emg2qwerty/transforms.py` (`LogSpectrogram`), configured in `config/transforms/log_spectrogram.yaml`.
+
+### SpectrogramNorm
+- **What:** batch normalization applied separately to each of the 32 electrode channels (2 bands × 16). It rescales each channel's values to a standard range using statistics learned during training.
+- **Why:** electrodes differ in contact quality and signal strength. Normalizing per channel stops a few loud electrodes from dominating.
+- **Where:** `emg2qwerty/modules.py` (`SpectrogramNorm`), the first layer of the model.
+
+### Rotation-invariant MLP
+- **What:** a small fully-connected network applied to each wristband's 16 channels. It's applied to several rotated versions of the band (channels shifted by −1, 0, +1 positions), and the results are pooled.
+- **Why:** each time the band is put on, it sits slightly rotated around the wrist, so "electrode 3" lands on a slightly different muscle. Pooling over shifted versions makes the features less sensitive to that.
+- **Where:** `emg2qwerty/modules.py` (`RotationInvariantMLP`, `MultiBandRotationInvariantMLP`).
+
+---
+
+## The TDS model
+
+### TDS convolution and receptive field
+- **What:** TDS (time-depth separable) blocks split the work of a convolution in two:
+  1. a convolution **across time only** (kernel width 32 steps);
+  2. a fully-connected layer **across features only**.
+
+  This uses far fewer parameters than a full 2-D convolution. Each block also has a residual (skip) connection and layer normalization.
+- **Receptive field:** how much input time one output step can "see". Each block adds kernel_width − 1 = 31 steps, so 4 blocks see 4 × 31 + 1 = **125 steps ≈ 1 second** of signal.
+- **Why:** a keystroke's muscle activity lasts well under a second, so about 1 s of context is enough to recognize one key, and convolutions are fast and stable to train. The limit is that the model can't use context from earlier or later keys beyond that 1 s window. That's what the RNN and Transformer (H1, H3) test.
+- **Where:** `emg2qwerty/modules.py` (`TDSConv2dBlock`, `TDSFullyConnectedBlock`, `TDSConvEncoder`). Source: Hannun et al. 2019, https://arxiv.org/abs/1904.02619.
+
+### CTC loss (Connectionist Temporal Classification)
+- **What:** the model outputs, for every time step, a probability for each character **plus a special "blank"** meaning "nothing typed here". CTC sums the probability of **every possible alignment** that collapses to the true text. Collapsing means merging repeats, then removing blanks, so `h h _ e _ l _ l o` → "hello".
+- **Why:** we know *what* was typed but not exactly which of the ~500 time steps in a 4 s window each key belongs to. CTC trains the model without needing that alignment.
+- **Where:** `nn.CTCLoss` in `emg2qwerty/lightning.py`. Background: https://distill.pub/2017/ctc/.
+
+### Greedy CTC decoding
+- **What:** to turn outputs into text, pick the most likely symbol at each time step, then merge repeats and drop blanks.
+- **Alternative we don't use:** a beam search with a language model keeps several candidate texts and prefers likely English words, which usually lowers CER. It needs `kenlm`, which can't currently be built on this Mac (plan compromise C8). Greedy decoding is used for every model, so the comparison stays fair.
+- **Where:** `emg2qwerty/decoder.py` (`CTCGreedyDecoder`), selected in `config/decoder/ctc_greedy.yaml`.
+
+---
+
+## Training
+
+### Adam optimizer
+- **What:** gradient descent where each parameter gets its own step size, adapted from running averages of its recent gradients (momentum plus a per-parameter scale).
+- **Why:** robust default for deep networks; needs little tuning beyond the learning rate.
+- **Where:** `config/optimizer/adam.yaml` (`lr: 1e-3`).
+
+### Learning rate schedule: linear warmup + cosine annealing
+- **What:**
+  1. For the first 10 epochs, the learning rate climbs linearly from almost 0 up to the target (1e-3).
+  2. Then it decays along half a cosine curve down to 1e-6 at the final epoch.
+- **Why:**
+  - **Warmup:** early on, the weights are random and gradients are large and erratic, so starting with small steps avoids blowing up.
+  - **Cosine decay:** big steps mid-training explore; small steps at the end settle into a good minimum.
+- **Watch out:** the schedule stretches to the run's length, so a 150-epoch run decays much more slowly than a 40-epoch one. Settings tuned on short runs are a starting point for long ones, not a guarantee.
+- **Where:** `config/lr_scheduler/linear_warmup_cosine_annealing.yaml`.
+
+### Checkpoint selection (best validation epoch)
+- **What:** after each epoch, the model is saved if its `val/CER` is the best so far. After training, the **best** checkpoint (not the last one) is the one evaluated.
+- **Why:** if the model starts overfitting late in a long run, later epochs can't make the reported result worse.
+- **Where:** the `ModelCheckpoint` callback in `config/base.yaml`; loaded in `emg2qwerty/train.py`.
+
+---
+
+## Infrastructure
+
+### Apple GPU (MPS) and the CPU fallback
+- **What:** PyTorch runs on the Mac's GPU through MPS (Metal Performance Shaders). CTC loss has no MPS version yet, so `PYTORCH_ENABLE_MPS_FALLBACK=1` lets that one operation run on the CPU while everything else stays on the GPU.
+- **Cost:** some speed, about 1.5 min per epoch for TDS.
+- **Where:** set automatically by `scripts/run_experiment.sh`.
+
+### Reproducible runs
+- **What:** `scripts/run_experiment.sh` runs training from a separate copy of the code pinned to the current commit. `results.json` records the commit, hardware, settings and results.
+- **Why:** every number in the report can be traced back to the exact code that produced it, and editing code while a run trains can't change that run.
