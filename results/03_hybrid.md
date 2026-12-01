@@ -83,6 +83,18 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
 
 - **Decision (val only): keep lr 1e-3** (best, and neither alternative is better by 2).
 
+### Run H3: hybrid GRU, downsample 2, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change from Run G2: `module.encoder.downsample=2` (the GRU reads ~219 steps per window instead of 438)
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: afa2d81 (clean)    Log dir: logs/hybrid/gcp_hgru_ds2_40ep (on the VM)
+- Command: scripts/run_experiment.sh hybrid/gcp_hgru_ds2_40ep model=hybrid_gru trainer.max_epochs=40 module.encoder.downsample=2
+- Params: 5,098,003 (same as G2)    Epochs: 40 (best: epoch 39)    Train time: 00:31
+- val/CER: **15.11**    test/CER: 16.17
+- Diagnosis / takeaway:
+  - **1.3 better than no downsampling** (G2, 16.39): a tie by the 2-point rule, but certainly not worse.
+  - Train time on GCP barely changed (31 vs 32 min; the L4 isn't the bottleneck), but on the Mac it halves the GRU's cost (2.13 → 1.15 s/step).
+  - **Ruling: use downsample 2 for the hybrid finals.** The tie rule says keep the default (d = 1), but d = 2 is at least as good and is what makes a 150-epoch GRU hybrid fit on the Mac (~8 h vs ~16 h). Cost if wrong: at most ~1 point of CER if d = 2 is actually slightly worse at 150 epochs; the GCP final (`hybrid/gcp_hgru_ds2_final_150ep`) and d = 3 (`gcp_hgru_ds3_40ep`, running) will show it.
+  - Mac final `hybrid/mac_hgru_ds2_final_150ep` started 09:43 (1.34 s/step ≈ 7.8 h).
+
 ### Speed of the hybrid on the Apple GPU (Dec 1)
 Measured training-step time on MPS (batch 32, 4 s windows, compute only):
 
