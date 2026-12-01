@@ -85,3 +85,35 @@ def test_recurrent_config_builds_ctc_module_and_clips_gradients(config_for, mode
         emissions = module(torch.randn(30, 2, 2, 16, 33))
     assert emissions.shape[:2] == (30, 2)  # recurrent encoder doesn't shrink T
     assert config.trainer.gradient_clip_val == 1.0
+
+
+# --- Hybrid (day 3): TDS conv front end + recurrent encoder ---------------
+
+from emg2qwerty.modules import HybridEncoder  # noqa: E402
+
+
+def test_hybrid_encoder_shrinks_by_conv_receptive_field_only():
+    encoder = HybridEncoder(NUM_FEATURES, block_channels=[24, 24], kernel_width=32,
+                            hidden_size=64, num_layers=1)
+    outputs = encoder(torch.randn(100, 2, NUM_FEATURES))
+    # 2 TDS blocks x (32 - 1) = 62 steps; the RNN keeps the length
+    assert outputs.shape == (100 - 62, 2, 2 * 64)
+    assert encoder.out_features == 2 * 64
+
+
+def test_hybrid_encoder_is_conv_then_recurrent():
+    encoder = HybridEncoder(NUM_FEATURES, cell="gru", hidden_size=32, num_layers=1)
+    assert isinstance(encoder.conv, TDSConvEncoder)
+    assert isinstance(encoder.rnn, RecurrentEncoder)
+    assert isinstance(encoder.rnn.rnn, nn.GRU)
+
+
+@pytest.mark.parametrize("overrides", [[], ["module.encoder.cell=gru", "module.encoder.hidden_size=224"]])
+def test_hybrid_config_is_size_matched_and_clips(overrides):
+    with initialize_config_dir(config_dir=str(REPO_ROOT / "config"), version_base=None):
+        config = compose("base", overrides=["model=hybrid", *overrides])
+    tds = _num_params(TDSConvEncoder(NUM_FEATURES))
+    encoder = instantiate(config.module.encoder, num_features=NUM_FEATURES)
+    assert isinstance(encoder, HybridEncoder)
+    assert abs(_num_params(encoder) - tds) / tds < 0.15
+    assert config.trainer.gradient_clip_val == 1.0

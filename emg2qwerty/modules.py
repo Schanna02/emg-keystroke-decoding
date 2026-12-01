@@ -325,3 +325,42 @@ class RecurrentEncoder(nn.Module):
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         outputs, _ = self.rnn(inputs)  # (T, N, num_features) -> (T, N, out_features)
         return outputs
+
+
+class HybridEncoder(nn.Module):
+    """CNN + RNN: a short `TDSConvEncoder` followed by a `RecurrentEncoder`.
+
+    The convolutional blocks learn local muscle-activation patterns (each
+    output step sees ``len(block_channels) * (kernel_width - 1) + 1`` input
+    steps); the recurrent layers then model how those patterns follow each
+    other across the whole window. Each part does what it is good at.
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        block_channels (list): Channels per TDS block (see `TDSConvEncoder`).
+        kernel_width (int): Temporal kernel size of the TDS blocks.
+        cell, hidden_size, num_layers, bidirectional, dropout: See
+            `RecurrentEncoder`.
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        block_channels: Sequence[int] = (24, 24),
+        kernel_width: int = 32,
+        cell: str = "lstm",
+        hidden_size: int = 192,
+        num_layers: int = 2,
+        bidirectional: bool = True,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.conv = TDSConvEncoder(num_features, block_channels, kernel_width)
+        self.rnn = RecurrentEncoder(
+            self.conv.out_features, cell, hidden_size, num_layers, bidirectional, dropout
+        )
+        self.out_features = self.rnn.out_features
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        return self.rnn(self.conv(inputs))  # (T, N, C) -> (T', N, out_features)
