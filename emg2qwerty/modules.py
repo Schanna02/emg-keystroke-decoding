@@ -279,3 +279,49 @@ class TDSConvEncoder(nn.Module):
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         return self.tds_conv_blocks(inputs)  # (T, N, num_features)
+
+
+class RecurrentEncoder(nn.Module):
+    """A (bi)directional LSTM or GRU encoder over time.
+
+    Unlike `TDSConvEncoder`, whose receptive field is fixed (~1 s), a recurrent
+    encoder carries a hidden state across the whole input sequence, and a
+    bidirectional one also reads the sequence backwards, so every output step
+    can use context from the entire window (past and future).
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        cell (str): "lstm" or "gru".
+        hidden_size (int): Hidden units per direction per layer.
+        num_layers (int): Number of stacked recurrent layers.
+        bidirectional (bool): Also run a backward pass and concatenate.
+        dropout (float): Dropout between stacked layers.
+    """
+
+    CELLS = {"lstm": nn.LSTM, "gru": nn.GRU}
+
+    def __init__(
+        self,
+        num_features: int,
+        cell: str = "lstm",
+        hidden_size: int = 256,
+        num_layers: int = 3,
+        bidirectional: bool = True,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        if cell not in self.CELLS:
+            raise ValueError(f"cell must be one of {sorted(self.CELLS)}, got {cell!r}")
+        self.rnn = self.CELLS[cell](
+            input_size=num_features,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            bidirectional=bidirectional,
+            dropout=dropout if num_layers > 1 else 0.0,
+        )
+        self.out_features = hidden_size * (2 if bidirectional else 1)
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        outputs, _ = self.rnn(inputs)  # (T, N, num_features) -> (T, N, out_features)
+        return outputs
