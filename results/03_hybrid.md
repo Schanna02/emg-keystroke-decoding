@@ -27,9 +27,28 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
 3. Diagnose: if it underfits, try bigger (e.g. 3 TDS blocks, or RNN 256).
 4. 150-epoch final, overnight.
 
+## Day 3 plan (decided Dec 1)
+
+- **Cell:** GRU (day 2 winner, 16.77 vs LSTM 19.38). Config `model=hybrid_gru`. Baseline = Run G2 (val 16.39).
+- **Runs (40 epochs, GCP):**
+  1. lr 2e-3 and 5e-4 (vs G2 at 1e-3).
+  2. Time downsampling d = 2 and d = 3 at lr 1e-3.
+  3. Diagnose from the curves: if it underfits (train loss still falling, val tracking train), try bigger (3 TDS blocks or GRU 256).
+  4. 150-epoch final with the winning settings.
+- **Mac:** hybrid with the LSTM cell for the Mac comparison row (GRU too slow on MPS for 150 epochs), unless a speed check shows downsampling makes the GRU fast enough.
+
+## Code changes for day 3 (commit afa2d81)
+
+- **Time downsampling:** `HybridEncoder(downsample=d)` average-pools non-overlapping groups of d steps between the conv blocks and the RNN. With d = 2 the GRU sees ~219 steps per 4 s window instead of 438. No parameters; d = 1 is the old model.
+- **Correct CTC lengths:** before, `CTCModule._step` computed emission lengths as "input length minus a fixed trim", which is wrong once time is downsampled. Encoders can now report `output_lengths(input_lengths)` and `CTCModule.emission_lengths` uses it.
+- **Checked:**
+  - CTC needs at least (characters + repeated characters) emission steps. Over all 4,047 train/val windows, the minimum slack is 447 steps at d = 1, 223 at d = 2 and 149 at d = 3, so downsampling never makes a window impossible.
+  - Tests: output shape and lengths for d = 1/2/3; no new parameters; padding never leaks into a shorter sequence's valid steps; a CTC training step with d = 2 gives a finite loss; `hybrid_gru` config size-matched. Suite 85/85.
+
 ## Ideas not tried
 
-- Downsampling in time (stride 2) in the conv blocks, so the RNN runs on half as many steps: faster, and common in speech models. This needs emission-length handling in `CTCModule._step`, which currently assumes no downsampling.
+- ~~Downsampling in time~~ → implemented (above); runs queued.
+- Strided convolution instead of average pooling (learned downsampling; adds parameters).
 
 ## Runs
 

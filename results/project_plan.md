@@ -372,3 +372,27 @@ Nothing is open.
   - gradient clipping 1.0, dropout 0.2;
   - 40-epoch tuning runs;
   - **try a bigger LSTM only if the size-matched one underfits.**
+- 2026-11-30 (evening): **MPS BatchNorm bug found and fixed** (commit 282c5d4).
+  - Found because GCP TDS (Run G1, val 21.95) beat the identical Mac run (Run 2, 27.94) by 6 points.
+  - Apple GPU `BatchNorm2d` gave wrong weight/bias gradients; `MpsSafeBatchNorm2d` replaces it. TDS final rerun with the fix (`01_tds.md` Run F2).
+- 2026-11-30 (night): **Overnight plan agreed with Samir before he slept:** email when the TDS final finishes; then start Day 2 straight away; retry failed runs until they succeed; then the LSTM track (40 ep → lr check → 150-ep final). Emails go from his iCloud address to his Gmail at every step start and finish. Battery guard added after the Mac dropped to 7% (pause training on battery < 10%).
+- 2026-12-01 01:07: **GCP got a GPU** after ~2 h of retries (every zone sold out from ~23:00). The retry loop created a fresh VM `emg-alt` in us-central1-a; queue 2 started 01:13 and ran every job with exit 0.
+- 2026-12-01 ~04:30: **Second Apple GPU bug: MPS LSTM ignores inter-layer dropout** (commit 812dd0c).
+  - Symptom: Mac LSTM 40 ep val 59.9 vs GCP 19.4 for the identical run. The Mac's 150-ep LSTM (22.84) was worse than GCP's 40-ep one.
+  - Investigation (systematic, one piece at a time): LSTM forward/gradients on MPS vs CPU match (≤ 2.5e-6); gradient clipping matches; a full training step (real data, CTC, Adam, clipping) from identical weights gives identical losses for 25 steps with dropout off. Only remaining difference: on MPS, train-mode LSTM output = eval-mode output, i.e. dropout skipped. GRU on MPS is fine.
+  - Fix: `RecurrentEncoder.layerwise_forward` runs one layer at a time on MPS during training and applies dropout itself, using the same weights (old checkpoints still load). Tests added; suite 76/76.
+  - Confirmed: Mac LSTM 40 ep with the fix = 20.23 (GCP 19.38). Mac LSTM Runs 1–3 and F0 marked as affected; the 150-ep LSTM final rerun with the fix.
+  - A dropout-off control (`rnn/gcp_lstm_nodropout_40ep`) queued on GCP to measure the effect of dropout directly.
+  - Emailed Samir the finding.
+- 2026-12-01 ~05:00: **Decisions by the 2-point rule (val only):**
+  - **GRU beats LSTM** on GCP (16.77 vs 19.38) → GRU is the recurrent winner and the hybrid uses a GRU. GRU lr checks queued on GCP (GRU is ~12× slower on the Apple GPU, so GRU work stays on GCP).
+  - **TDS lr 2e-3 beats 1e-3 by 2.01** at 40 ep on GCP (19.94 vs 21.95) → a 150-ep TDS final at lr 2e-3 queued on the Mac. Borderline: F2 (lr 1e-3, 18.54) stays unless the new final beats it by 2.
+  - **Mac comparison row for "LSTM / GRU" uses the LSTM** (the fixed 150-ep LSTM final); the GCP comparison uses the winner. Reason: a 150-epoch GRU on the Mac would take more than a day.
+- 2026-12-01 ~06:00: **Day 3 code written while runs finished** (Samir: "start with day 3 code right now since we're waiting"; commit afa2d81).
+  - `HybridEncoder(downsample=d)`: average-pool time by d between the conv blocks and the RNN, so the GRU runs on 1/d as many steps (faster; standard in speech models). No new parameters; d = 1 is unchanged.
+  - `CTCModule.emission_lengths`: encoders can report `output_lengths()`, so CTC gets correct lengths with downsampling (the old code assumed no downsampling).
+  - CTC feasibility checked over all 4,047 train/val windows: minimum slack 223 steps at d = 2, 149 at d = 3.
+  - `config/model/hybrid_gru.yaml` (2 TDS blocks → 2 × 224 BiGRU, dropout 0.2, clip 1.0). Suite 85/85.
+  - Code pushed to the GCP VM; the queue reordered so Day 3 runs go right after the GCP TDS final: hybrid-GRU lr 2e-3 / 5e-4, downsample 2 / 3 (40 ep each), then the GRU lr checks and the dropout control.
+  - The GCP VM has a 10-hour hard stop (11:07 PST) that can't be changed while it runs; anything unfinished resumes from its checkpoint when it's restarted.
+- 2026-12-01 ~06:15: Samir left for work: "email me updates and don't forget to document everything, even the discussion about fixes and changes." GCP queue emails added (`gcp_watch.sh`, polls every 10 min) alongside the Mac run emails.
