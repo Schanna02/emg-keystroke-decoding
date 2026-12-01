@@ -1,0 +1,10 @@
+# GCP bonus queue 1 (Nov 30). All 40 epochs, seed 1501, g2-standard-8 + L4.
+# Learning-rate check for TDS; 1e-3 is the same-hardware reference and also
+# the 16-session point of the (d) curve.
+tds/gcp_lr1e-3_40ep model=tds trainer.max_epochs=40
+tds/gcp_lr2e-3_40ep model=tds trainer.max_epochs=40 optimizer.lr=2e-3
+tds/gcp_lr5e-4_40ep model=tds trainer.max_epochs=40 optimizer.lr=5e-4
+# (d) training data efficiency, TDS: 4 / 8 / 12 of 16 training sessions
+tds/d_train4_40ep model=tds trainer.max_epochs=40 user=single_user_train4
+tds/d_train8_40ep model=tds trainer.max_epochs=40 user=single_user_train8
+tds/d_train12_40ep model=tds trainer.max_epochs=40 user=single_user_train12

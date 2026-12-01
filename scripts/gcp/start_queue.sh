@@ -10,9 +10,12 @@ vm=${1:?vm}; zone=${2:?zone}; hours=${3:?max_hours}; queue=${4:?queue_file}
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 here=$(cd "$(dirname "$0")" && pwd)
 
-gcloud compute instances set-scheduling "$vm" --zone="$zone" \
-  --max-run-duration="${hours}h" --instance-termination-action=STOP
-gcloud compute instances start "$vm" --zone="$zone"
+status=$(gcloud compute instances describe "$vm" --zone="$zone" --format='value(status)')
+if [[ "$status" != RUNNING ]]; then
+  gcloud compute instances set-scheduling "$vm" --zone="$zone" \
+    --max-run-duration="${hours}h" --instance-termination-action=STOP
+  gcloud compute instances start "$vm" --zone="$zone"
+fi
 for _ in $(seq 20); do
   gcloud compute ssh "$vm" --zone="$zone" --command=true >/dev/null 2>&1 && break
   sleep 15
