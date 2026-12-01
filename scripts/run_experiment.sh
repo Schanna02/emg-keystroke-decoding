@@ -3,9 +3,11 @@
 #
 #   scripts/run_experiment.sh <run_name> [hydra overrides...]
 #
-# - Runs from a separate worktree (../emg2qwerty-run) pinned to the current
-#   commit, so editing code while a run trains can't affect it, and every
-#   result maps to an exact commit.
+# - Runs from a separate worktree per commit (../emg2qwerty-run-<short hash>),
+#   so editing code, committing, or starting another run while a run trains
+#   can't change the code under it, and every result maps to an exact commit.
+#   (Until Dec 1 there was one shared worktree, which a second concurrent run
+#   would have switched to a new commit under the first.)
 # - Writes to <repo>/logs/<run_name>/ (results.json at the end).
 # - Refuses a run name that already finished; an unfinished run with the same
 #   name resumes from its checkpoints/last.ckpt.
@@ -29,7 +31,7 @@ if [[ -f "$run_dir/results.json" ]]; then
   exit 1
 fi
 
-worktree="$repo/../$(basename "$repo")-run"
+worktree="$repo/../$(basename "$repo")-run-$(git -C "$repo" rev-parse --short HEAD)"
 cmd=(env PYTORCH_ENABLE_MPS_FALLBACK=1)
 if command -v caffeinate >/dev/null; then
   cmd+=(caffeinate -i)

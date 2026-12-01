@@ -131,3 +131,27 @@ def test_format_entry_handles_missing_full_test(tmp_path):
     assert results["test_cer"] is None
     entry = format_entry(results, 1, "x", "2026-12-01", "logs/transformer/a")
     assert "n/a" in entry and "32.10" in entry
+
+
+def test_run_experiment_uses_one_worktree_per_commit(tmp_path):
+    """A second run started after a new commit must not switch the code under
+    a run that is still training (one shared worktree did exactly that)."""
+    (tmp_path / "repo").mkdir()
+    repo = _make_repo(tmp_path / "repo")
+
+    def worktree_for_dry_run() -> str:
+        proc = subprocess.run(
+            [str(REPO_ROOT / "scripts" / "run_experiment.sh"), "x"],
+            env={**os.environ, "EMG_REPO": str(repo), "EMG_DRY_RUN": "1"},
+            capture_output=True, text=True, check=True,
+        )
+        return proc.stdout.split(" && ")[0].removeprefix("cd ")
+
+    first = worktree_for_dry_run()
+    (repo / "b.txt").write_text("b")
+    _git(repo, "add", "b.txt")
+    _git(repo, "commit", "-q", "-m", "second")
+    second = worktree_for_dry_run()
+    commit, _ = git_state(repo)
+    assert first != second
+    assert second.endswith(commit)
