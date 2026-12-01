@@ -1,0 +1,13 @@
+# GCP queue 2 (Nov 30). g2-standard-8 + L4, seed 1501. Code includes the MPS
+# BatchNorm fix (no effect on CUDA: plain BatchNorm2d there).
+# Day 2: LSTM vs GRU, 40 epochs, lr 1e-3 (size-matched to TDS)
+rnn/gcp_lstm_40ep model=lstm trainer.max_epochs=40
+rnn/gcp_gru_40ep model=gru trainer.max_epochs=40
+# TDS learning-rate check vs Run G1 (lr 1e-3, val 21.95), same hardware
+tds/gcp_lr2e-3_40ep model=tds trainer.max_epochs=40 optimizer.lr=2e-3
+tds/gcp_lr5e-4_40ep model=tds trainer.max_epochs=40 optimizer.lr=5e-4
+# (d) attempt 2: equal training steps (~4800 = 16 sessions x 40 epochs) and the
+# same warmup in steps (10 epochs of 16 sessions = ~1200 steps)
+tds/d2_train4_4800steps model=tds user=single_user_train4 trainer.max_epochs=160 lr_scheduler.scheduler.warmup_epochs=40
+tds/d2_train8_4800steps model=tds user=single_user_train8 trainer.max_epochs=80 lr_scheduler.scheduler.warmup_epochs=20
+tds/d2_train12_4800steps model=tds user=single_user_train12 trainer.max_epochs=53 lr_scheduler.scheduler.warmup_epochs=13

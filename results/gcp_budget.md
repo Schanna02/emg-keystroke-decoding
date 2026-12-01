@@ -11,6 +11,7 @@
 | 2026-11-30 | emg-bench g2-standard-8, queue smoke test | ~0.1 (VM powered itself off) | ~$0.9 | ~$0.10 | ~$0.70 | Test of start → run → auto-power-off; result not yet fetched (zone out of L4s on restart) |
 | 2026-11-30 | queue 1 (`scripts/gcp/queues/q1_tds_lr_and_d.txt`): 1 × 40-ep TDS (lr 1e-3) + 3 × (d) subsets, g2-standard-8 L4 | ~1.0 (21:34–22:30 PST, powered itself off) | ~$0.95 | ~$0.95 | ~$1.65 | Done: all 4 runs exit 0 |
 | 2026-11-30 | emg-fetch (e2-small, CPU only) | ~0.05 | ~$0.02 | ~$0.01 | ~$1.66 | Read results off the stopped VM's disk while its zone had no L4s (disk detached, mounted read-only, reattached) |
+| queued 2026-11-30 | queue 2 (`scripts/gcp/queues/q2_rnn_tds_lr_d2.txt`): LSTM + GRU, TDS lr 2e-3/5e-4, (d) attempt 2 × 3; all ≈ 4,800 steps | est. ~3 (hard stop 4) | ~$0.95 | **est. ~$3.00** | est. ~$4.70 | Starts automatically when an L4 frees up (retry every 10 min) |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
