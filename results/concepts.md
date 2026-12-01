@@ -184,3 +184,10 @@ PyTorch's MPS backend (version 2.3) silently computed wrong results in three pla
 - **Size:** 2 TDS blocks (2.41M) + BiLSTM 2 × 192 (2.37M) = 4.77M encoder parameters, −1% vs TDS. With a GRU, hidden size is 224 (4.65M, −3%).
 - **Where:** `HybridEncoder` in `emg2qwerty/modules.py`, config `config/model/hybrid.yaml`. The RNN cell follows the day 2 winner.
 
+### Time downsampling (pooling before the RNN)
+- **What:** after the conv blocks, average every d consecutive time steps into one (d = 2 halves the sequence the RNN reads: 125 → 62.5 steps per second).
+- **Why:** an RNN processes steps one after another, so its cost grows with sequence length; halving it roughly halves the RNN time. Speech models do the same (e.g. the pyramidal encoder in "Listen, Attend and Spell"). Keystrokes are slow compared to 62.5 Hz, so little information should be lost.
+- **The CTC catch:** CTC needs at least as many output steps as characters (plus one extra between repeated characters). We checked every training/validation window: even at d = 3 there are at least 149 spare steps.
+- **Code detail that matters:** the loss needs each sequence's valid output length. Without downsampling it's "input length minus a fixed trim"; with it, the encoder reports `output_lengths()` (otherwise the loss would silently use wrong lengths).
+- **Where:** `HybridEncoder(downsample=d)` in `emg2qwerty/modules.py`, `CTCModule.emission_lengths` in `emg2qwerty/lightning.py`; config `config/model/hybrid_gru.yaml` (the GRU version, day 2 winner).
+
