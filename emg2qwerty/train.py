@@ -4,19 +4,23 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import json
 import logging
 import os
 import pprint
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import hydra
 import pytorch_lightning as pl
+from hydra.core.hydra_config import HydraConfig
 from hydra.utils import get_original_cwd, instantiate
 from omegaconf import DictConfig, ListConfig, OmegaConf
 
 from emg2qwerty import transforms, utils
+from emg2qwerty.run_record import build_results
 from emg2qwerty.transforms import Transform
 
 
@@ -104,7 +108,9 @@ def main(config: DictConfig):
             log.info(f"Resuming training from checkpoint {resume_from_checkpoint}")
 
         # Train
+        fit_start = time.time()
         trainer.fit(module, datamodule, ckpt_path=resume_from_checkpoint)
+        train_seconds = time.time() - fit_start
 
         # Load best checkpoint
         module = module.load_from_checkpoint(
@@ -122,6 +128,19 @@ def main(config: DictConfig):
         "best_checkpoint": trainer.checkpoint_callback.best_model_path,
     }
     pprint.pprint(results, sort_dicts=False)
+
+    # Record the run's outcome and provenance for results/ (see run_record.py)
+    record = build_results(
+        val_metrics=val_metrics,
+        test_metrics=test_metrics,
+        best_checkpoint=trainer.checkpoint_callback.best_model_path,
+        num_params=sum(p.numel() for p in module.parameters()),
+        train_seconds=train_seconds if config.train else 0.0,
+        max_epochs=config.trainer.max_epochs,
+        overrides=list(HydraConfig.get().overrides.task),
+        repo=Path(working_dir),
+    )
+    Path("results.json").write_text(json.dumps(record, indent=2))
 
 
 if __name__ == "__main__":
