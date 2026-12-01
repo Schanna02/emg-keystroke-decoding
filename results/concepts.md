@@ -191,3 +191,33 @@ PyTorch's MPS backend (version 2.3) silently computed wrong results in three pla
 - **Code detail that matters:** the loss needs each sequence's valid output length. Without downsampling it's "input length minus a fixed trim"; with it, the encoder reports `output_lengths()` (otherwise the loss would silently use wrong lengths).
 - **Where:** `HybridEncoder(downsample=d)` in `emg2qwerty/modules.py`, `CTCModule.emission_lengths` in `emg2qwerty/lightning.py`; config `config/model/hybrid_gru.yaml` (the GRU version, day 2 winner).
 
+
+---
+
+## Transformer models (day 4)
+
+### Self-attention
+- **What:** every time step looks at every other time step in the window and takes a weighted average of them, where the weights ("attention") are learned from how relevant each step is. Several "heads" do this in parallel, each free to focus on a different kind of relationship.
+- **Contrast with the others:** a convolution only sees a fixed neighbourhood; an RNN passes information step by step. Attention connects any two steps directly, in one layer.
+- **Cost:** compares every pair of steps, so cost grows with the square of the length. A 5 s window (625 steps) is cheap; the 19-min test session (141k steps) is impossible in one pass, hence chunked testing.
+- **Why it may struggle here (H3):** it has no built-in idea that nearby moments are related, so it has to learn that from data, and one person's ~4 hours is little data for that.
+
+### Positional encoding
+- **What:** attention by itself treats the window as an unordered set of frames. Adding a fixed pattern of sines and cosines of different frequencies to each step tells the model where each step is, and how far apart two steps are.
+- **Where:** `SinusoidalPositionalEncoding` in `emg2qwerty/modules.py` (as in "Attention Is All You Need", 2017).
+- **Why chunk length matters:** the model learned positions on 5 s windows, so it's tested on 5 s windows too (longer ones would show it positions it never saw).
+
+### Pre-LayerNorm (pre-LN) Transformer
+- **What:** normalize each layer's input before attention / the feed-forward part, rather than after. Gradients flow more evenly, so it trains stably without a long warmup or a carefully tuned learning rate.
+- **Why here:** all models share one optimizer and schedule (lr 1e-3, 10-epoch warmup); pre-LN is the variant most likely to work with that unchanged.
+
+### Conformer
+- **What:** a Transformer block with a convolution module added inside (Gulati et al., 2020, Google speech recognition). Attention captures long-range relationships, the convolution captures local patterns, in every layer.
+- **Our ladder:** A plain Transformer → B adds a conv front end → C uses Conformer blocks too. Each step adds one kind of convolution, so the report can say what each one is worth.
+- **Where:** `torchaudio.models.Conformer`, configured by `config/model/conformer.yaml`.
+
+### Chunked inference (testing on overlapping windows)
+- **What:** split the long test session into overlapping 5 s windows (one every 2 s), run the model on each, keep only each window's middle 2.5 s, and stitch those together before decoding.
+- **Why the middle only:** near a window's edge, the model has seen almost no context on that side, so its outputs are unreliable. We measured it: keeping outputs 0.5 s from the edge made the LSTM's test CER jump from 15.2 to 23.0 (mostly extra inserted characters); 1.5 s margins brought it back to 15.2.
+- **Fairness:** every model is tested both ways (whole session and chunked), so the Transformer's numbers are comparable. For TDS the two are identical by construction (each output only depends on a fixed window of inputs).
+- **Where:** `CTCModule.chunked_emissions` in `emg2qwerty/lightning.py`; settings `test_chunking` in `config/base.yaml`.
