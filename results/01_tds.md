@@ -68,6 +68,19 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Plan correction:** future tuning runs use **40 epochs**, not 15 (ruling in the progress ledger). Learning-rate tuning at 40 epochs is a candidate for the GCP queue.
   - **No size run:** Runs 1–2 were still improving at their last epoch, which says *train longer*, not *make bigger*. The 150-epoch final tests exactly that.
 
+### Run G1: GCP reference, lr 1e-3, 40 epochs        (2026-11-30)
+- Change from previous run: same code (f743930), settings and seed as Run 2, but on GCP (NVIDIA L4, g2-standard-8, `num_workers=8`)
+- Why: same-hardware reference for GCP runs, and the 16-session point of the (d) curve on GCP
+- Hardware: GCP NVIDIA L4; test pass on CUDA    Log dir: logs/tds/gcp_lr1e-3_40ep
+- Command: scripts/run_experiment.sh tds/gcp_lr1e-3_40ep model=tds trainer.max_epochs=40 num_workers=8
+- Params: 5,293,315    Epochs: 40    Train time: 00:20
+- val/CER: 21.95    test/CER: 23.19 (recorded, not used for decisions)
+- Diagnosis / takeaway:
+  - **6 points better than the identical Mac run** (Run 2, val 27.94).
+  - **Far beyond the run-to-run noise measured on the Mac** (0.55, Runs 1 vs 2).
+  - **Not a different seed:** a different worker count (8 vs 4) changes augmentation randomness, but that should behave like a new seed, not cost 6 points.
+  - **Open question: is training on the Apple GPU (MPS) degrading the model?** MPS is already known to compute wrong results on long test inputs (Run 1b). Under investigation before more Mac results are trusted for comparisons.
+
 ## Ideas not tried
 
 - ~~Learning rate 2e-3 or 5e-4 at 40 epochs~~ → **scheduled** as Runs 6–7 on the Mac, right after the 150-epoch final (Nov 30). Compared against Run 2 (lr 1e-3, 40 ep, Mac).

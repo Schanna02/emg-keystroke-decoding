@@ -9,7 +9,8 @@
 | 2026-11-30 | emg-bench (g2-standard-4, L4, on-demand, europe-west4-c) | 0.25 (19:17–19:32 PST) | ~$0.78 | ~$0.20 | ~$0.20 | Setup + L4 speed benchmark (done; VM stopped) |
 | 2026-11-30 | emg-bench as g2-standard-8, then g2-standard-16 (L4) | ~0.35 (03:52–04:10 UTC) | ~$0.9–1.3 | ~$0.40 | ~$0.60 | CPU-count speed test + 2-jobs-on-1-GPU test |
 | 2026-11-30 | emg-bench g2-standard-8, queue smoke test | ~0.1 (VM powered itself off) | ~$0.9 | ~$0.10 | ~$0.70 | Test of start → run → auto-power-off; result not yet fetched (zone out of L4s on restart) |
-| queued 2026-11-30 | queue 1 (`scripts/gcp/queues/q1_tds_lr_and_d.txt`): 1 × 40-ep TDS (lr 1e-3) + 3 × (d) subsets, g2-standard-8 L4 | est. ~1.3 (hard stop 3) | ~$0.95 | **est. ~$1.60** | est. ~$2.30 | Starts automatically when a GPU frees up (retry loop every 15 min, gives up after 48 h) |
+| 2026-11-30 | queue 1 (`scripts/gcp/queues/q1_tds_lr_and_d.txt`): 1 × 40-ep TDS (lr 1e-3) + 3 × (d) subsets, g2-standard-8 L4 | ~1.0 (21:34–22:30 PST, powered itself off) | ~$0.95 | ~$0.95 | ~$1.65 | Done: all 4 runs exit 0 |
+| 2026-11-30 | emg-fetch (e2-small, CPU only) | ~0.05 | ~$0.02 | ~$0.01 | ~$1.66 | Read results off the stopped VM's disk while its zone had no L4s (disk detached, mounted read-only, reattached) |
 | from 2026-11-30 | emg-bench boot disk, 100 GB balanced (VM stopped) | n/a | ~$0.33/day | accrues | | Kept so the data and venv can be reused; delete when GCP work ends |
 
 ## Notes
@@ -54,3 +55,11 @@
 - After the speed test, **europe-west4-c ran out of L4s**, so the stopped VM couldn't be restarted.
 - A T4 probe (n1-standard-8 + T4) also hit **resource_availability in all 10 zones tried** (us-central1-a/b/c/f, us-east1-c/d, us-west1-a/b, us-east4-c, europe-west4-a).
 - **Takeaway: GCP GPU capacity is not reliable on demand.** It can't be the only path for anything on the critical path.
+
+### Getting results off a stopped VM when its zone has no GPUs
+- A stopped G2 VM can't restart without an L4, and its machine type can't be changed to CPU-only.
+- What worked:
+  1. Detach its boot disk.
+  2. Attach it **read-only** to a tiny e2-small VM; mount it and copy `logs/` (no checkpoints).
+  3. Delete the tiny VM and reattach the disk as boot.
+- **Better for next time:** have the queue copy each finished run's results somewhere that doesn't need the VM (e.g., a Cloud Storage bucket) before powering off.
