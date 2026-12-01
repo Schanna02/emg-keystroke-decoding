@@ -29,6 +29,8 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the desig
 
 Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the same hardware; GRU is ~12× slower on the Apple GPU. The Mac runs the LSTM track: 40-epoch check, lr check, 150-epoch final (driven overnight by a script that applies the decision rule).
 
+> **Runs 1–3 are affected by the MPS LSTM dropout bug** (found Dec 1; see "MPS LSTM dropout bug" below). On the Apple GPU, PyTorch 2.3's LSTM silently skipped the dropout between layers, so these runs trained without regularization. Kept as a record; not used for the comparison. The lr decision is redone on GCP for the winning cell.
+
 ### Run 1: BiLSTM, lr 1e-3, 40 epochs        (2026-12-01)
 - Change from previous run: first recurrent run (`model=lstm`: 3 × 256 BiLSTM, dropout 0.2, gradient clip 1.0)
 - Why: 40-epoch check of the size-matched LSTM, same budget as TDS Runs 1–2
@@ -57,7 +59,55 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
 - Params: 5,712,291    Epochs: 40 (best: epoch 1, i.e. nothing learned)    Train time: 00:31
 - val/CER: **100.0**    test/CER: 100.0
 - Diagnosis / takeaway: **never left the blank plateau** (train loss stuck around 3.2–3.7 for all 40 epochs). Too high a rate for the LSTM with CTC: the updates keep knocking it back to the "predict blank everywhere" solution.
-- **Decision (val only):** keep **lr 1e-3** (59.90 beats 64.84 by 4.9 and 100.0 by 40). The 150-epoch final `rnn/mac_lstm_final_150ep` started automatically at 02:27 with lr 1e-3.
+- **Decision (val only, at the time):** keep **lr 1e-3** (59.90 beats 64.84 by 4.9 and 100.0 by 40). The 150-epoch final `rnn/mac_lstm_final_150ep` started automatically at 02:27 with lr 1e-3.
+
+### Run F0: BiLSTM 150-epoch final, Mac, WITH the dropout bug        (2026-12-01)
+- Change from Run 1: `trainer.max_epochs=150`
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: a8263df (clean)    Log dir: logs/rnn/mac_lstm_final_150ep
+- Command: scripts/run_experiment.sh rnn/mac_lstm_final_150ep model=lstm trainer.max_epochs=150 optimizer.lr=1e-3
+- Params: 5,712,291    Epochs: 150 (best: epoch 136)    Train time: 01:59
+- val/CER: **22.84**    test/CER: 23.10
+- Diagnosis / takeaway: **affected by the dropout bug**; superseded by Run F1. Worse than GCP's 40-epoch LSTM (19.38), which is what exposed the bug.
+
+### Run G1: BiLSTM, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change from Run 1: same settings on GCP (NVIDIA L4, g2-standard-8, `num_workers=8`); cuDNN applies dropout correctly
+- Why: step 1 of the run order, LSTM vs GRU on the same hardware
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: fbf0298 (clean)    Log dir: logs/rnn/gcp_lstm_40ep (on the VM; copied back at the end)
+- Command: scripts/run_experiment.sh rnn/gcp_lstm_40ep model=lstm trainer.max_epochs=40
+- Params: 5,712,291    Epochs: 40 (best: epoch 39)    Train time: 00:32
+- val/CER: **19.38**    test/CER: 20.08
+- Diagnosis / takeaway: left the blank plateau at about epoch 10 (Mac Run 1: epoch 24) and reached train loss 0.6 (Mac: 1.8). Beats GCP TDS at 40 epochs (21.95) by 2.6.
+
+### Run G2: BiGRU, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change from Run G1: `model=gru` (3 × 300 BiGRU, dropout 0.2, clip 1.0)
+- Why: step 1, LSTM vs GRU
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: fbf0298 (clean)    Log dir: logs/rnn/gcp_gru_40ep (on the VM)
+- Command: scripts/run_experiment.sh rnn/gcp_gru_40ep model=gru trainer.max_epochs=40
+- Params: 5,639,035    Epochs: 40 (best: epoch 34)    Train time: 00:33
+- val/CER: **16.77**    test/CER: 16.27
+- Diagnosis / takeaway:
+  - **GRU beats LSTM by 2.6 points** (16.77 vs 19.38), past the 2-point bar. Already better at 40 epochs than the TDS 150-epoch final (18.54, Mac).
+  - **Decision (val only): GRU is the recurrent winner.** Its lr check (5e-4, 2e-3 at 40 epochs) is queued on GCP; GRU trains ~12× slower on the Apple GPU, so its runs stay on GCP.
+
+### MPS LSTM dropout bug (found 2026-12-01)
+- **Symptom:** identical 40-epoch LSTM runs: Mac val 59.90 (Run 1) vs GCP 19.38 (Run G1).
+- **Ruled out:**
+  - LSTM forward and gradients on MPS vs CPU at training sizes (T = 50/500, batch 32, 1 or 3 layers): relative error ≤ 2.5e-6.
+  - Gradient-norm clipping on MPS: same norm and same scale as CPU.
+  - **Whole training step** (real batches, CTC loss, Adam, clipping) from identical weights for 25 steps with dropout off: **CPU and MPS losses identical** to 2 decimals, for LSTM and TDS.
+- **Cause:** with `dropout=0.2`, the LSTM's train-mode output on CPU differs from eval-mode output by 31% (dropout working); **on MPS it differs by 0%.** PyTorch 2.3's MPS LSTM ignores inter-layer dropout. GRU on MPS applies it correctly.
+- **Fix (commit 812dd0c):** `RecurrentEncoder.layerwise_forward`. On MPS in training, run the layers one at a time with the fused module's own weights and apply dropout between them; checkpoints unchanged. Tests: layer-wise = fused without dropout; dropout applied on CPU and on MPS like CPU; state-dict keys unchanged. Suite 76/76.
+- **Affected:** Mac LSTM Runs 1–3 and F0. Not affected: TDS (no dropout), anything on GCP.
+
+### Run 4: BiLSTM, lr 1e-3, 40 epochs, Mac, WITH the dropout fix        (2026-12-01)
+- Change from Run 1: commit 812dd0c (MPS dropout fix); otherwise identical
+- Why: confirm the fix
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: 812dd0c (clean)    Log dir: logs/rnn/mac_lstm_dropfix_40ep
+- Command: scripts/run_experiment.sh rnn/mac_lstm_dropfix_40ep model=lstm trainer.max_epochs=40
+- Params: 5,712,291    Epochs: 40 (best: epoch 35)    Train time: 00:32
+- val/CER: **20.23**    test/CER: 20.40
+- Diagnosis / takeaway: **fix confirmed**: 59.90 → 20.23, within 0.9 of GCP Run G1 (19.38). The Mac LSTM 150-epoch final is rerun with the fix (`rnn/mac_lstm_dropfix_final_150ep`, started 05:04) as the Mac's recurrent entry (GRU is too slow on MPS for 150 epochs).
+- A dropout-off LSTM control (`rnn/gcp_lstm_nodropout_40ep`) is queued on GCP to measure directly how much the dropout matters.
 
 ## Ideas not tried
 

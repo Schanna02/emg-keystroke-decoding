@@ -33,4 +33,21 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
 
 ## Runs
 
+### Run G1: TDS + BiLSTM hybrid, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change: first hybrid run (`model=hybrid`: 2 TDS blocks [24, 24], kernel 32, then 2 × 192 BiLSTM, dropout 0.2, clip 1.0)
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: fbf0298 (clean)    Log dir: logs/hybrid/gcp_hybrid_lstm_40ep (on the VM)
+- Command: scripts/run_experiment.sh hybrid/gcp_hybrid_lstm_40ep model=hybrid trainer.max_epochs=40
+- Params: 5,215,315    Epochs: 40 (best: epoch 39)    Train time: 00:32
+- val/CER: **18.19**    test/CER: 19.04
+- Diagnosis / takeaway: 1.2 better than the plain LSTM at 40 epochs (19.38): a tie by the 2-point rule. Still improving at epoch 39.
+
+### Run G2: TDS + BiGRU hybrid, lr 1e-3, 40 epochs, GCP        (2026-12-01)
+- Change from Run G1: `module.encoder.cell=gru module.encoder.hidden_size=224`
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: fbf0298 (clean)    Log dir: logs/hybrid/gcp_hybrid_gru_40ep (on the VM)
+- Command: scripts/run_experiment.sh hybrid/gcp_hybrid_gru_40ep model=hybrid trainer.max_epochs=40 module.encoder.cell=gru module.encoder.hidden_size=224
+- Params: 5,098,003    Epochs: 40 (best: epoch 39)    Train time: 00:32
+- val/CER: **16.39**    test/CER: 16.75 (best 40-epoch result so far)
+- Diagnosis / takeaway: 1.8 better than the LSTM hybrid (a tie by the rule, but same direction as GRU vs LSTM); 0.4 better than the plain GRU (tie). Day 3 starts from here.
+- Note: the hybrid LSTM would hit the MPS dropout bug on the Mac; fixed in 812dd0c before any Mac hybrid run.
+
 ## Final configuration

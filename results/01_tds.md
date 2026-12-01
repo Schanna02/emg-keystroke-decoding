@@ -109,6 +109,20 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Test is ~3 points above val** (as in F1 and G1). The test pass reads the whole session at once while val uses 4 s windows, so a gap is expected.
   - The TDS lr checks at 40 epochs (2e-3, 5e-4) moved to the GCP queue so the Mac could start Day 2 right away.
 
+### Runs G2–G3: learning-rate check at 40 epochs, GCP        (2026-12-01)
+- Change from Run G1: `optimizer.lr=2e-3` (G2) and `optimizer.lr=5e-4` (G3)
+- Hardware: GCP NVIDIA L4; test on CUDA    Commit: fbf0298 (clean)    Log dirs: logs/tds/gcp_lr2e-3_40ep, logs/tds/gcp_lr5e-4_40ep (on the VM)
+- Commands: scripts/run_experiment.sh tds/gcp_lr2e-3_40ep model=tds trainer.max_epochs=40 optimizer.lr=2e-3 (and lr 5e-4)
+- Params: 5,293,315    Epochs: 40    Train time: 00:30 each
+
+| lr | val/CER | test/CER |
+|---|---|---|
+| 5e-4 (G3) | 29.53 | 30.34 |
+| 1e-3 (G1) | 21.95 | 23.19 |
+| **2e-3 (G2)** | **19.94** | 21.22 |
+
+- **Decision (val only):** lr 2e-3 beats 1e-3 by **2.01**, just past the 2-point bar, so by the rule TDS switches to **lr 2e-3**. A 150-epoch Mac final at lr 2e-3 (`tds/final_150ep_lr2e-3`) is queued after the LSTM final. If it doesn't beat Run F2 by 2 points at 150 epochs, F2 stays (the gap is borderline at 40 epochs, and long runs often erase lr differences).
+
 ## Ideas not tried
 
 - ~~Learning rate 2e-3 or 5e-4 at 40 epochs~~ → **scheduled** as Runs 6–7 on the Mac, right after the 150-epoch final (Nov 30). Compared against Run 2 (lr 1e-3, 40 ep, Mac).
