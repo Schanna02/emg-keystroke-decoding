@@ -81,6 +81,19 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Not a different seed:** a different worker count (8 vs 4) changes augmentation randomness, but that should behave like a new seed, not cost 6 points.
   - **Open question: is training on the Apple GPU (MPS) degrading the model?** MPS is already known to compute wrong results on long test inputs (Run 1b). Under investigation before more Mac results are trusted for comparisons.
 
+### Run F1: 150-epoch final, Mac, BEFORE the BatchNorm fix        (2026-11-30)
+- Change from previous run: `trainer.max_epochs=150` (lr 1e-3; the 15-epoch sweep couldn't beat it)
+- Why: Runs 1–2 were still improving at 40 epochs, so train longer
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: 94da295    Log dir: logs/tds/final_150ep
+- Command: scripts/run_experiment.sh tds/final_150ep model=tds trainer.max_epochs=150
+- Params: 5,293,315    Epochs: 150 (best checkpoint: epoch 121)    Train time: 01:56
+- val/CER: **19.76**    test/CER: 23.15 (recorded, not used for decisions)
+- Diagnosis / takeaway:
+  - **Longer training helps a lot:** 27.4 → 19.8 val CER (−7.6 points).
+  - **Converged:** the best epoch was 121 of 150, so it was no longer improving by the end.
+  - **Trained with the MPS BatchNorm bug.** It was found while this run was training (Run G1 vs Run 2; fix in commit 282c5d4). The first layer's batch-norm weights got wrong gradients throughout.
+  - **Superseded** for the comparison table by the rerun with the fix (`tds/final_150ep_bnfix`, running overnight Nov 30–Dec 1). Kept as a record of the effect of the bug.
+
 ## Ideas not tried
 
 - ~~Learning rate 2e-3 or 5e-4 at 40 epochs~~ → **scheduled** as Runs 6–7 on the Mac, right after the 150-epoch final (Nov 30). Compared against Run 2 (lr 1e-3, 40 ep, Mac).
