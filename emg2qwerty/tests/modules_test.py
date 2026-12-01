@@ -155,3 +155,54 @@ def test_mps_safe_batchnorm_gradients_on_mps_match_cpu():
 
 def test_spectrogram_norm_uses_mps_safe_batchnorm():
     assert isinstance(SpectrogramNorm(32).batch_norm, MpsSafeBatchNorm2d)
+
+
+# --- MPS recurrent dropout workaround ----------------------------------------
+# PyTorch 2.3's MPS LSTM/GRU silently ignores `dropout` between stacked layers
+# (train-mode output == eval-mode output), so Mac RNN runs trained without the
+# regularization the config asks for (results/02_rnn.md, Mac vs GCP Run 1).
+
+
+def _dropout_effect(encoder: nn.Module, device: str) -> float:
+    torch.manual_seed(0)
+    encoder = encoder.to(device)
+    x = torch.randn(40, 4, NUM_FEATURES, device=device)
+    with torch.no_grad():
+        reference = encoder.eval()(x)
+        trained = encoder.train()(x)
+    return ((trained - reference).norm() / reference.norm()).item()
+
+
+@pytest.mark.parametrize("cell", ["lstm", "gru"])
+def test_layerwise_forward_matches_fused_rnn_without_dropout(cell):
+    torch.manual_seed(0)
+    encoder = RecurrentEncoder(NUM_FEATURES, cell=cell, hidden_size=32, num_layers=3)
+    x = torch.randn(25, 3, NUM_FEATURES)
+    torch.testing.assert_close(encoder.layerwise_forward(x), encoder(x))
+
+
+@pytest.mark.parametrize("cell", ["lstm", "gru"])
+def test_layerwise_forward_applies_dropout_between_layers_on_cpu(cell):
+    encoder = RecurrentEncoder(NUM_FEATURES, cell=cell, hidden_size=32, num_layers=3, dropout=0.2)
+    torch.manual_seed(0)
+    x = torch.randn(25, 3, NUM_FEATURES)
+    encoder.train()
+    assert not torch.equal(encoder.layerwise_forward(x), encoder.layerwise_forward(x))
+    encoder.eval()
+    torch.testing.assert_close(encoder.layerwise_forward(x), encoder(x))
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple GPU")
+@pytest.mark.parametrize("cell", ["lstm", "gru"])
+def test_recurrent_dropout_is_applied_on_mps_like_on_cpu(cell):
+    encoder = RecurrentEncoder(NUM_FEATURES, cell=cell, hidden_size=64, num_layers=3, dropout=0.2)
+    cpu = _dropout_effect(encoder, "cpu")
+    mps = _dropout_effect(encoder, "mps")
+    assert cpu > 0.05
+    assert abs(mps - cpu) / cpu < 0.3
+
+
+def test_recurrent_state_dict_keys_unchanged():
+    """Old checkpoints must still load: weights stay inside the fused nn.LSTM."""
+    keys = RecurrentEncoder(NUM_FEATURES, hidden_size=8, num_layers=2).state_dict().keys()
+    assert "rnn.weight_ih_l1_reverse" in keys

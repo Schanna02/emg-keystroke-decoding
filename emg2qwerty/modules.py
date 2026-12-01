@@ -349,7 +349,37 @@ class RecurrentEncoder(nn.Module):
         self.out_features = hidden_size * (2 if bidirectional else 1)
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        # PyTorch 2.3's MPS LSTM ignores inter-layer dropout, so on the Apple
+        # GPU run the layers one at a time and apply the dropout ourselves.
+        if (
+            inputs.device.type == "mps"
+            and self.training
+            and self.rnn.dropout > 0
+            and self.rnn.num_layers > 1
+        ):
+            return self.layerwise_forward(inputs)
         outputs, _ = self.rnn(inputs)  # (T, N, num_features) -> (T, N, out_features)
+        return outputs
+
+    def layerwise_forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        """Same computation as ``self.rnn(inputs)``, one layer at a time, with
+        dropout on each layer's output except the last (as nn.LSTM/GRU define
+        it). Uses the fused module's own weights, so checkpoints are unchanged."""
+        rnn = self.rnn
+        directions = 2 if rnn.bidirectional else 1
+        per_layer = len(rnn._flat_weights) // rnn.num_layers
+        run = torch._VF.lstm if isinstance(rnn, nn.LSTM) else torch._VF.gru
+        outputs = inputs
+        for layer in range(rnn.num_layers):
+            weights = rnn._flat_weights[layer * per_layer : (layer + 1) * per_layer]
+            h0 = inputs.new_zeros(directions, inputs.shape[1], rnn.hidden_size)
+            hx = (h0, h0) if isinstance(rnn, nn.LSTM) else h0
+            outputs = run(
+                outputs, hx, weights, rnn.bias, 1, 0.0, self.training,
+                rnn.bidirectional, False,
+            )[0]
+            if layer < rnn.num_layers - 1:
+                outputs = nn.functional.dropout(outputs, rnn.dropout, self.training)
         return outputs
 
 
