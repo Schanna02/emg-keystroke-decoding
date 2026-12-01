@@ -125,7 +125,7 @@ def main(config: DictConfig):
     # Test feeds whole sessions at once, which MPS gets wrong (see utils)
     test_trainer = utils.trainer_for_test(trainer)
     test_metrics = None
-    if config.full_session_test:
+    if config.get("full_session_test", True):
         test_metrics = test_trainer.test(module, datamodule)
     # Chunked test: overlapping windows instead of one pass over the session,
     # so every model (including the Transformer) is tested the same way

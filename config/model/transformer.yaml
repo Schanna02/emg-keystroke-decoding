@@ -1,0 +1,29 @@
+# @package _global_
+# Day 4, variant A: plain Transformer. Front end -> linear -> 6 pre-LN attention
+# layers on every time step (no convolution). Size-matched to TDS (~4.94M).
+module:
+  _target_: emg2qwerty.lightning.CTCModule
+  in_features: 528  # freq * channels = (n_fft // 2 + 1) * 16
+  mlp_features: [384]
+  encoder:
+    _target_: emg2qwerty.modules.TransformerEncoder
+    conv_blocks: []
+    downsample: 1
+    d_model: 256
+    num_heads: 4
+    num_layers: 6
+    ffn_dim: 1024
+    dropout: 0.1
+    layer_type: transformer
+
+datamodule:
+  _target_: emg2qwerty.lightning.WindowedEMGDataModule
+  window_length: 8000  # 4 sec windows for 2kHz EMG
+  padding: [1800, 200]  # 900ms past context, 100ms future context
+
+trainer:
+  gradient_clip_val: 1.0
+
+# Attention over a whole ~19-min session (~141k steps) doesn't fit in memory;
+# the Transformer is tested on overlapping chunks only (base.yaml test_chunking).
+full_session_test: false

@@ -16,8 +16,9 @@ checkpoint: null  # Optional path to checkpoint file
 # Test passes (day 4): the full-session pass feeds each ~19-min test session in
 # one go; the chunked pass uses overlapping windows (spectrogram steps at
 # 125 Hz: 625 = 5 s, the training input length; stride 500 = 4 s). Both are
-# recorded in results.json. Transformer configs turn the full pass off.
-full_session_test: true
+# recorded in results.json. The full pass is on unless a model config sets
+# `full_session_test: false` (the Transformer configs do; it isn't set here
+# because this file's own keys would override the model config's).
 test_chunking:
   enabled: true
   window: 625

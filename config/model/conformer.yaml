@@ -1,0 +1,32 @@
+# @package _global_
+# Day 4, variant C: conv + Conformer. Like B, but 2 Conformer layers (attention
+# plus a depthwise convolution inside every block; torchaudio Conformer).
+# Size-matched to TDS (~4.92M).
+module:
+  _target_: emg2qwerty.lightning.CTCModule
+  in_features: 528  # freq * channels = (n_fft // 2 + 1) * 16
+  mlp_features: [384]
+  encoder:
+    _target_: emg2qwerty.modules.TransformerEncoder
+    conv_blocks: [24, 24]
+    kernel_width: 32
+    downsample: 2
+    d_model: 224
+    num_heads: 4
+    num_layers: 2
+    ffn_dim: 896
+    dropout: 0.1
+    layer_type: conformer
+    conformer_kernel: 31
+
+datamodule:
+  _target_: emg2qwerty.lightning.WindowedEMGDataModule
+  window_length: 8000  # 4 sec windows for 2kHz EMG
+  padding: [1800, 200]  # 900ms past context, 100ms future context
+
+trainer:
+  gradient_clip_val: 1.0
+
+# Attention over a whole ~19-min session (~141k steps) doesn't fit in memory;
+# the Transformer is tested on overlapping chunks only (base.yaml test_chunking).
+full_session_test: false

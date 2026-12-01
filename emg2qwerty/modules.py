@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import math
 from collections.abc import Sequence
 
 import torch
@@ -446,4 +447,113 @@ class HybridEncoder(nn.Module):
             input_lengths - self.receptive_field_shrink,
             self.downsample,
             rounding_mode="floor",
+        )
+
+
+class SinusoidalPositionalEncoding(nn.Module):
+    """Adds the fixed sine/cosine position signal from "Attention Is All You
+    Need" (Vaswani et al., 2017) to a (T, N, d_model) input. Attention by itself
+    can't tell time steps apart, so without this the model would see a window
+    as an unordered set of frames. Computed for any length (no maximum)."""
+
+    def __init__(self, d_model: int) -> None:
+        super().__init__()
+        self.d_model = d_model
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        T, d = x.shape[0], self.d_model
+        position = torch.arange(T, device=x.device, dtype=x.dtype).unsqueeze(1)
+        freq = torch.exp(
+            torch.arange(0, d, 2, device=x.device, dtype=x.dtype) * (-math.log(10000.0) / d)
+        )
+        pe = torch.zeros(T, d, device=x.device, dtype=x.dtype)
+        pe[:, 0::2] = torch.sin(position * freq)
+        pe[:, 1::2] = torch.cos(position * freq)
+        return x + pe.unsqueeze(1)
+
+
+class TransformerEncoder(nn.Module):
+    """Attention encoder (day 4), in three variants that form a ladder:
+
+    - A, plain: ``conv_blocks=[]`` -> attention layers on every time step.
+    - B, conv + Transformer: TDS conv blocks -> time downsampling -> attention.
+      Same front as the hybrid, with attention in place of the GRU.
+    - C, conv + Conformer: like B, but Conformer layers, which add a depthwise
+      convolution inside every block (Gulati et al., 2020).
+
+    Pipeline: [TDS conv blocks] -> [average-pool time by ``downsample``] ->
+    Linear(num_features -> d_model) -> sinusoidal positions -> layers.
+    Transformer layers are pre-LayerNorm (``norm_first``), which trains stably
+    without a long warmup, followed by a final LayerNorm.
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape (T, N, num_features).
+        conv_blocks (list): TDS block channels before attention (empty = none).
+        kernel_width (int): TDS kernel width.
+        downsample (int): Time pooling factor after the conv blocks (1 = off).
+        d_model, num_heads, num_layers, ffn_dim, dropout: Attention layer sizes.
+        layer_type (str): "transformer" or "conformer".
+        conformer_kernel (int): Depthwise conv kernel of the Conformer layers.
+    """
+
+    LAYER_TYPES = ("transformer", "conformer")
+
+    def __init__(
+        self,
+        num_features: int,
+        conv_blocks: Sequence[int] = (),
+        kernel_width: int = 32,
+        downsample: int = 1,
+        d_model: int = 256,
+        num_heads: int = 4,
+        num_layers: int = 6,
+        ffn_dim: int = 1024,
+        dropout: float = 0.1,
+        layer_type: str = "transformer",
+        conformer_kernel: int = 31,
+    ) -> None:
+        super().__init__()
+        if layer_type not in self.LAYER_TYPES:
+            raise ValueError(f"layer_type must be one of {self.LAYER_TYPES}, got {layer_type!r}")
+        if downsample < 1:
+            raise ValueError(f"downsample must be >= 1, got {downsample}")
+        self.layer_type = layer_type
+        self.downsample = downsample
+        self.receptive_field_shrink = len(conv_blocks) * (kernel_width - 1)
+        self.conv = (
+            TDSConvEncoder(num_features, conv_blocks, kernel_width)
+            if len(conv_blocks) > 0
+            else nn.Identity()
+        )
+        self.input_proj = nn.Linear(num_features, d_model)
+        self.positions = SinusoidalPositionalEncoding(d_model)
+        self.dropout = nn.Dropout(dropout)
+        if layer_type == "transformer":
+            layer = nn.TransformerEncoderLayer(
+                d_model, num_heads, ffn_dim, dropout, norm_first=True
+            )
+            self.layers = nn.TransformerEncoder(
+                layer, num_layers, norm=nn.LayerNorm(d_model), enable_nested_tensor=False
+            )
+        else:
+            from torchaudio.models import Conformer
+
+            self.layers = Conformer(
+                d_model, num_heads, ffn_dim, num_layers, conformer_kernel, dropout
+            )
+        self.out_features = d_model
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        x = _avg_pool_time(self.conv(inputs), self.downsample)  # (T', N, num_features)
+        x = self.dropout(self.positions(self.input_proj(x)))  # (T', N, d_model)
+        if self.layer_type == "transformer":
+            return self.layers(x)
+        # torchaudio's Conformer is batch-first and needs lengths; windows are
+        # full-length, so every sequence uses all T' steps (no padding mask).
+        lengths = torch.full((x.shape[1],), x.shape[0], device=x.device, dtype=torch.long)
+        return self.layers(x.transpose(0, 1), lengths)[0].transpose(0, 1)
+
+    def output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
+        return torch.div(
+            input_lengths - self.receptive_field_shrink, self.downsample, rounding_mode="floor"
         )

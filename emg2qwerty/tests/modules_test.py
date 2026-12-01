@@ -247,3 +247,65 @@ def test_hybrid_gru_config_uses_gru_and_is_size_matched():
     tds = _num_params(TDSConvEncoder(NUM_FEATURES))
     assert abs(_num_params(encoder) - tds) / tds < 0.15
     assert config.trainer.gradient_clip_val == 1.0
+
+
+# --- Transformer family (day 4) ----------------------------------------------------
+
+from emg2qwerty.modules import TransformerEncoder  # noqa: E402
+
+SMALL = dict(d_model=32, num_heads=4, ffn_dim=64, num_layers=1)
+VARIANTS = {
+    "A": dict(conv_blocks=[], **SMALL),
+    "B": dict(conv_blocks=[24, 24], kernel_width=32, downsample=2, **SMALL),
+    "C": dict(conv_blocks=[24, 24], kernel_width=32, downsample=2,
+              layer_type="conformer", **SMALL),
+}
+
+
+@pytest.mark.parametrize("variant,expected_T", [("A", 500), ("B", 219), ("C", 219)])
+def test_transformer_encoder_shapes_and_lengths(variant, expected_T):
+    encoder = TransformerEncoder(NUM_FEATURES, **VARIANTS[variant])
+    outputs = encoder(torch.randn(500, 2, NUM_FEATURES))
+    assert outputs.shape == (expected_T, 2, 32)
+    assert encoder.out_features == 32
+    assert encoder.output_lengths(torch.tensor([500])).tolist() == [expected_T]
+
+
+@pytest.mark.parametrize("model", ["transformer", "conv_transformer", "conformer"])
+def test_transformer_configs_are_size_matched(config_for, model):
+    config = config_for(model)
+    encoder = instantiate(config.module.encoder, num_features=NUM_FEATURES)
+    assert isinstance(encoder, TransformerEncoder)
+    tds = _num_params(TDSConvEncoder(NUM_FEATURES))
+    assert abs(_num_params(encoder) - tds) / tds < 0.15
+    assert config.trainer.gradient_clip_val == 1.0
+    assert config.full_session_test is False
+
+
+def test_transformer_uses_position():
+    torch.manual_seed(0)
+    encoder = TransformerEncoder(NUM_FEATURES, **VARIANTS["A"]).eval()
+    x = torch.zeros(50, 1, NUM_FEATURES)  # every step identical
+    with torch.no_grad():
+        out = encoder(x)
+    assert (out[0] - out[30]).abs().max() > 1e-3  # only position tells them apart
+
+
+def test_transformer_rejects_unknown_layer_type():
+    with pytest.raises(ValueError, match="layer_type"):
+        TransformerEncoder(NUM_FEATURES, layer_type="mamba")
+
+
+@pytest.mark.parametrize("model", ["transformer", "conv_transformer", "conformer"])
+def test_transformer_ctc_step_finite(config_for, model):
+    config = config_for(model)
+    module = instantiate(config.module, optimizer=config.optimizer,
+                         lr_scheduler=config.lr_scheduler, decoder=config.decoder,
+                         _recursive_=False)
+    batch = {
+        "inputs": torch.randn(300, 2, 2, 16, 33),
+        "targets": torch.randint(0, 90, (10, 2)),
+        "input_lengths": torch.tensor([300, 300]),
+        "target_lengths": torch.tensor([10, 7]),
+    }
+    assert torch.isfinite(module._step("train", batch))
