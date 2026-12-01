@@ -45,7 +45,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 
 - **Time:** 7 days including the write-up.
 - **Compute:** Apple M4 Pro (20-core GPU, 24 GB RAM). It runs one training job at a time.
-  - Measured on baseline TDS: about 1.7 train batches/s, 120 batches/epoch, so about 1.5 min/epoch. **40 epochs takes about 1 hour.**
+  - Measured on baseline TDS: about 1.7 train batches/s, 120 batches/epoch, so about 1.5 min/epoch. **40 epochs takes about 1 hour; 150 epochs about 3.75 hours** (run overnight).
   - CTC loss has no Apple GPU version and falls back to the CPU. Every run needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
 - **GCP:** course credits are available and used for the final comparison (section 7).
 - **Data:** 16 train sessions (about 256 min), 1 val session (14.2 min), 1 test session (18.8 min), all in `data/` (gitignored).
@@ -63,11 +63,11 @@ We're completing the course's required **architecture comparison (a)** plus two 
 
 | Day | Date | Work |
 |---|---|---|
-| 1 | Mon Dec 1 | **TDS baseline:** reproduce about 30% val CER at 40 epochs; light tuning. Start GCP setup. |
-| 2 | Tue Dec 2 | **LSTM/GRU** (required recurrent). Finish the GCP setup with a short test run. |
-| 3 | Wed Dec 3 | **CNN+RNN hybrid** |
-| 4 | Thu Dec 4 | **Transformer**, including chunked test inference |
-| 5 | Fri Dec 5 | On GCP in parallel: remaining **(d) data efficiency** runs, **(b) augmentation ablation** on the best model, and the **final comparison** (4 models × 3 seeds) |
+| 1 | Mon Dec 1 | **TDS baseline:** reproduce about 30% val CER at 40 epochs (the course's reference) to validate the pipeline; light tuning. Start GCP setup. **Overnight:** TDS final run at 150 epochs. |
+| 2 | Tue Dec 2 | **LSTM/GRU** (required recurrent). Finish the GCP setup with a short test run. **Overnight:** final run at 150 epochs. |
+| 3 | Wed Dec 3 | **CNN+RNN hybrid.** **Overnight:** final run at 150 epochs. |
+| 4 | Thu Dec 4 | **Transformer**, including chunked test inference. **Overnight:** final run at 150 epochs. |
+| 5 | Fri Dec 5 | On GCP in parallel: remaining **(d) data efficiency** runs, **(b) augmentation ablation** on the best model, and the **final comparison** (4 models × 3 seeds at 150 epochs) |
 | 6 | Sat Dec 6 | Write-up: figures, tables, draft |
 | 7 | Sun Dec 7 | Finish the write-up, buffer for reruns, submit before 11:59 PM PST |
 
@@ -108,27 +108,29 @@ We're completing the course's required **architecture comparison (a)** plus two 
 - **Band rotation:** the band is put on fresh each session, so the electrodes sit slightly differently every time.
 - **SpecAugment:** a general defense against memorizing a small dataset.
 - **Temporal jitter:** only covers timing errors of up to 60 ms.
-- **Runs:** all on / no rotation / no jitter / no SpecAugment / all off.
+- **Runs:** all on / no rotation / no jitter / no SpecAugment / all off, all at **40 epochs**. "All on" reuses the best model's 40-epoch check run.
 - **Measured by:** val CER, and the gap between train loss and val CER.
 
 ### (d) Training data efficiency (on TDS, best RNN-type model, Transformer)
 
 **H5: CER improves with more data, with diminishing returns. The Transformer's curve is steepest at 100%; TDS's flattens earliest.**
 - **Setup:** 4 / 8 / 12 / 16 **whole** training sessions, spread across recording dates, each subset contained in the next. Val and test are unchanged.
-- **Measured by:** CER against minutes of training data, one curve per architecture. The 16-session points reuse the day 1–4 final runs.
+- **Epochs:** all (d) runs use **40 epochs**. The 16-session points reuse each architecture's 40-epoch check run (section 5), not the 150-epoch final, so every point on a curve has the same training length.
+- **Measured by:** CER against minutes of training data, one curve per architecture.
 
 ---
 
 ## 5. Procedure for each architecture (days 1–4)
 
-### Run budget: about 4–5 runs, about 3–5 hours of Mac time
+### Run budget: about 5 runs, about 3 hours of daytime plus one overnight run
 
-| Run | Length | Purpose |
-|---|---|---|
-| Smoke test | 20 batches, about 1 min | Catch crashes and shape bugs before spending an hour |
-| Tuning, 1–2 runs | about 15 epochs, about 20 min each | Learning rate first, then size (hidden units, layers) |
-| Final | 40 epochs, about 1 hr | Same epochs and schedule as the baseline |
-| Seed repeat, 1–2 runs | 40 epochs | Only for headline models, or to settle close calls |
+| Run | Length | When | Purpose |
+|---|---|---|---|
+| Smoke test | 20 batches, about 1 min | Day | Catch crashes and shape bugs before spending an hour |
+| Tuning, 1–2 runs | about 15 epochs, about 20 min each | Day | Learning rate first, then size (hidden units, layers) |
+| Check run | 40 epochs, about 1 hr | Day | Confirms the chosen settings before committing overnight. Also the 100% point for (d), and the "all on" run for (b). |
+| **Final** | **150 epochs, about 3.75 hrs** | **Overnight** | The run that goes in the Mac comparison table |
+| Seed repeat | 40 epochs | Day, only if needed | Settle close tuning calls |
 
 ### Improvement loop: diagnose before changing anything
 
@@ -146,7 +148,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 - **Gap of about 2+ CER points:** decide and move on.
 - **Smaller gap:** rerun both with another seed, or pick the simpler option and record it as a tie.
 - **Keep parameter counts roughly similar** across the final models (record them), so a win isn't just a bigger model.
-- **Same training budget** for every final run: 40 epochs, same scheduler and batch size, unless a change is recorded and justified.
+- **Same training budget** for every final run: 150 epochs, same scheduler and batch size, unless a change is recorded and justified. Within (b) and within (d), every run is 40 epochs.
 
 ### Starting points to tune per architecture
 
@@ -200,9 +202,9 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 
 ## 7. Hardware strategy: Mac for development, GCP for the final comparison
 
-- **Days 1–4 on the Mac:** all building, tuning and final runs. This is free, already working, and fast to iterate on.
-  - The 40-epoch final run of each architecture forms the **Mac comparison table**.
-- **Day 5 on GCP:** all 4 final configurations × 3 seeds, run in parallel on identical hardware.
+- **Days 1–4 on the Mac:** all building and tuning during the day, plus the final run overnight. This is free, already working, and fast to iterate on.
+  - The 150-epoch overnight final run of each architecture forms the **Mac comparison table**.
+- **Day 5 on GCP:** all 4 final configurations × 3 seeds at 150 epochs, run in parallel on identical hardware. That's about 4× the credits of 40-epoch runs, so check the balance during GCP setup.
   - This forms the **GCP comparison table** (mean ± std).
 - **Check across machines:** if the ranking matches on both, that's strong evidence it's real. If it differs, the models are within noise, and the report says so instead of naming a winner.
 - **Expected difference** between machines: about 0.5–2 CER points, similar to changing the seed and not systematic. Settings tuned on the Mac carry over.
@@ -230,11 +232,11 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 | # | Decision | What we gain | What we give up |
 |---|---|---|---|
 | C1 | One architecture per day | Fits 4 architectures plus extras into 7 days | Limited tuning per model, so results show "reasonably tuned" models, not their best possible |
-| C2 | 40-epoch final runs (repo default is 150) | About 1 hr per run instead of 3.5–4 hrs; matches the course's reference (~30% CER) | Models that learn slowly (likely the Transformer) may be under-trained, so H3 must be discussed with this caveat |
+| C2 | Tune short (15–40 epochs), final runs at 150 epochs (overnight on the Mac, parallel on GCP) | Lower CER; slow learners (the Transformer) aren't cut off early, so H3 is fairer; costs no extra days | Settings tuned on short runs may not be best at 150, because the learning-rate decay stretches with the run length. Uses about 4× the GCP credits. **Fallback if credits are tight:** GCP comparison at 40 epochs; Mac finals stay at 150. |
 | C3 | Mac for development, GCP for the final comparison | Fast free iteration plus a clean final comparison on one hardware type | Two sets of numbers to keep apart; GCP setup time and credits |
 | C4 | Select on validation only (1 session, 14 min) | An honest test score | The val set is small and noisy, so close calls need seed repeats |
 | C5 | 3 seeds only for final models | Affordable error bars on headline claims | Tuning decisions are single-seed, apart from close calls |
-| C6 | (d) with whole-session subsets (4/8/12/16) | No leakage between sessions; realistic "fewer recording days" | Only 4 points per curve; date coverage varies by subset |
+| C6 | (d) with whole-session subsets (4/8/12/16), at 40 epochs | No leakage between sessions; realistic "fewer recording days"; affordable | Only 4 points per curve; date coverage varies by subset; absolute CER is higher than the 150-epoch finals, so curves are compared to each other, not to the final table |
 | C7 | (b) run only on the best model, using GCP for parallel runs | Keeps (b) in the plan without slowing Mac development | Results may not hold for other architectures; depends on GCP being set up by day 2 |
 | C8 | Greedy CTC decoding only, no kenlm language model | Works now. kenlm can't be built until Xcode Command Line Tools are reinstalled. | Lower CER than an LM decoder could reach. Same for all models, so the comparison stays fair. |
 | C9 | Chunked test inference for the Transformer | Makes full-session testing possible | Test conditions differ slightly from TDS/RNN, which must be stated in the report |
@@ -274,3 +276,8 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
   - Code structure decided: generic module with swappable encoders (section 10).
   - (b) is no longer optional.
   - Samir has time, so the constraint is laptop compute: parallel work moves to GCP from day 2, and the fallback order is updated.
+- 2026-11-30: Final runs move from 40 to 150 epochs (Samir's decision):
+  - overnight on the Mac, parallel on GCP;
+  - tuning stays short;
+  - (b) and (d) stay at 40 epochs (Claude's call) so each experiment is internally consistent and GCP credits are spent on the final comparison;
+  - C2 and C6 updated.
