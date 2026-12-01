@@ -117,3 +117,41 @@ def test_hybrid_config_is_size_matched_and_clips(overrides):
     assert isinstance(encoder, HybridEncoder)
     assert abs(_num_params(encoder) - tds) / tds < 0.15
     assert config.trainer.gradient_clip_val == 1.0
+
+
+# --- MPS BatchNorm workaround -------------------------------------------------
+# PyTorch 2.3's MPS backend returns wrong BatchNorm2d weight/bias gradients
+# (relative error > 100%) and slightly wrong input gradients, at every size
+# tested. SpectrogramNorm is the first layer of every model, so Mac training was
+# corrupting it (results/01_tds.md, Run G1 vs Run 2).
+
+from emg2qwerty.modules import MpsSafeBatchNorm2d, SpectrogramNorm  # noqa: E402
+
+
+def _bn_step(bn: nn.Module, device: str):
+    torch.manual_seed(0)
+    x = torch.randn(4, 32, 33, 50).to(device).requires_grad_(True)
+    g = torch.randn(4, 32, 33, 50, generator=torch.Generator().manual_seed(1)).to(device)
+    y = bn.to(device).train()(x)
+    (y * g).sum().backward()
+    return y.detach().cpu(), x.grad.cpu(), bn.weight.grad.cpu(), bn.bias.grad.cpu(), \
+        bn.running_mean.cpu(), bn.running_var.cpu()
+
+
+def test_mps_safe_batchnorm_matches_batchnorm_on_cpu():
+    reference = _bn_step(nn.BatchNorm2d(32), "cpu")
+    ours = _bn_step(MpsSafeBatchNorm2d(32), "cpu")
+    for a, b in zip(reference, ours):
+        torch.testing.assert_close(a, b, rtol=1e-4, atol=1e-4)
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs Apple GPU")
+def test_mps_safe_batchnorm_gradients_on_mps_match_cpu():
+    reference = _bn_step(nn.BatchNorm2d(32), "cpu")
+    ours = _bn_step(MpsSafeBatchNorm2d(32), "mps")
+    for a, b in zip(reference, ours):
+        torch.testing.assert_close(a, b, rtol=1e-3, atol=1e-3)
+
+
+def test_spectrogram_norm_uses_mps_safe_batchnorm():
+    assert isinstance(SpectrogramNorm(32).batch_norm, MpsSafeBatchNorm2d)

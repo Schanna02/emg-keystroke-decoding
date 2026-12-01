@@ -10,6 +10,32 @@ import torch
 from torch import nn
 
 
+class MpsSafeBatchNorm2d(nn.BatchNorm2d):
+    """`nn.BatchNorm2d` that trains correctly on Apple GPUs (MPS).
+
+    PyTorch 2.3's MPS BatchNorm2d backward returns wrong weight/bias gradients
+    (relative error > 100%) and slightly wrong input gradients. In training mode
+    on MPS this computes batch norm from elementary ops instead, whose MPS
+    gradients are correct. Everywhere else it is plain `nn.BatchNorm2d`.
+    Parameters and buffers are identical, so checkpoints are interchangeable.
+    """
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        if not (self.training and inputs.device.type == "mps"):
+            return super().forward(inputs)
+        dims = (0, 2, 3)
+        mean = inputs.mean(dim=dims)
+        var = inputs.var(dim=dims, unbiased=False)
+        with torch.no_grad():
+            n = inputs.numel() / inputs.shape[1]
+            self.running_mean.lerp_(mean, self.momentum)
+            self.running_var.lerp_(var * n / (n - 1), self.momentum)
+            self.num_batches_tracked.add_(1)
+        shape = (1, -1, 1, 1)
+        x = (inputs - mean.view(shape)) * torch.rsqrt(var.view(shape) + self.eps)
+        return x * self.weight.view(shape) + self.bias.view(shape)
+
+
 class SpectrogramNorm(nn.Module):
     """A `torch.nn.Module` that applies 2D batch normalization over spectrogram
     per electrode channel per band. Inputs must be of shape
@@ -30,7 +56,7 @@ class SpectrogramNorm(nn.Module):
         super().__init__()
         self.channels = channels
 
-        self.batch_norm = nn.BatchNorm2d(channels)
+        self.batch_norm = MpsSafeBatchNorm2d(channels)
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         T, N, bands, C, freq = inputs.shape  # (T, N, bands=2, C=16, freq)
