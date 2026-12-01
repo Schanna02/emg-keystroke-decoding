@@ -92,7 +92,22 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
   - **Longer training helps a lot:** 27.4 → 19.8 val CER (−7.6 points).
   - **Converged:** the best epoch was 121 of 150, so it was no longer improving by the end.
   - **Trained with the MPS BatchNorm bug.** It was found while this run was training (Run G1 vs Run 2; fix in commit 282c5d4). The first layer's batch-norm weights got wrong gradients throughout.
-  - **Superseded** for the comparison table by the rerun with the fix (`tds/final_150ep_bnfix`, running overnight Nov 30–Dec 1). Kept as a record of the effect of the bug.
+  - **Superseded** for the comparison table by Run F2 (the rerun with the fix). Kept as a record of the effect of the bug.
+
+### Run F2: 150-epoch final, Mac, WITH the BatchNorm fix        (2026-11-30 → 12-01)
+- Change from previous run: same as Run F1, but with `MpsSafeBatchNorm2d` (commit 282c5d4) so the first layer gets correct gradients on the Apple GPU
+- Why: F1 was trained with the MPS BatchNorm bug; this is the run that goes in the comparison table
+- Hardware: Mac M4 Pro (MPS); test on CPU    Commit: 2b0e1e8 (clean)    Log dir: logs/tds/final_150ep_bnfix
+- Command: scripts/run_experiment.sh tds/final_150ep_bnfix model=tds trainer.max_epochs=150
+- Params: 5,293,315    Epochs: 150 (best checkpoint: epoch 107)    Train time: 02:00
+- val/CER: **18.54**    test/CER: 21.44 (recorded, not used for decisions)
+- Error breakdown (val): insertions 4.30, deletions 2.08, substitutions 12.16; substitutions (wrong key) are most of the error
+- Diagnosis / takeaway:
+  - **The fix helps:** 19.76 → 18.54 val (−1.2) and 23.15 → 21.44 test (−1.7) vs F1. That's under the 2-point bar for a "real" difference from one run, but it's the expected direction and the fix is a correctness fix, so F2 replaces F1 regardless.
+  - **Well below the course baseline** (~30% val CER from the paper-style 40-epoch setup).
+  - **Best epoch 107 of 150:** converged; more epochs at this size won't help much.
+  - **Test is ~3 points above val** (as in F1 and G1). The test pass reads the whole session at once while val uses 4 s windows, so a gap is expected.
+  - The TDS lr checks at 40 epochs (2e-3, 5e-4) moved to the GCP queue so the Mac could start Day 2 right away.
 
 ## Ideas not tried
 
@@ -100,3 +115,6 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
 - ~~Shorter warmup for short runs~~ → **dropped** (Nov 30). It only mattered for 15-epoch tuning runs, which are no longer used (tuning is now 40 epochs), and 10 warmup epochs is only 7% of a 150-epoch final.
 
 ## Final configuration
+
+- **Run F2** (`tds/final_150ep_bnfix`): `model=tds trainer.max_epochs=150`, lr 1e-3, batch 32, 10-epoch warmup + cosine, 4 × TDS blocks of 24 channels, kernel 32.
+- **val/CER 18.54, test/CER 21.44** on the Mac (M4 Pro, MPS training, CPU test pass), 5.29 M parameters, 2.0 h.

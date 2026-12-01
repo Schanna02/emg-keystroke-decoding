@@ -6,7 +6,7 @@
 
 | Architecture | Params | Final run | val/CER | test/CER | Train time |
 |---|---|---|---|---|---|
-| TDS (baseline) | — | — | — | — | — |
+| TDS (baseline) | 5.29 M | tds/final_150ep_bnfix (F2) | 18.54 | 21.44 | 2.0 h |
 | LSTM / GRU | — | — | — | — | — |
 | CNN + RNN hybrid | — | — | — | — | — |
 | Transformer | — | — | — | — | — |
