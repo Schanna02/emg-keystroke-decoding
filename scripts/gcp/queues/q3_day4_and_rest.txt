@@ -1,0 +1,12 @@
+# Queue 3 (Dec 1, after emg-alt's 10 h stop). Finished runs are skipped
+# (run_experiment.sh refuses them); unfinished ones resume from last.ckpt.
+# Day 3 GCP final (cut off by the stop at ~1 h): resumes
+hybrid/gcp_hgru_ds2_final_150ep model=hybrid_gru trainer.max_epochs=150 module.encoder.downsample=2
+# (Day 4 Transformer screens run on the Mac, so the ladder is on one machine;
+#  GCP gets the winner's final later.)
+# Chunked re-test of the GCP TDS final (new chunked test pass, no training)
+retest/gcp_tds_final_chunked model=tds train=False checkpoint='/home/samir/emg2qwerty/logs/tds/gcp_final_150ep_s1501/checkpoints/epoch=129-step=15600.ckpt'
+# Day 2 leftovers: GRU lr check, then the dropout-off LSTM control
+rnn/gcp_gru_lr5e-4_40ep model=gru trainer.max_epochs=40 optimizer.lr=5e-4
+rnn/gcp_gru_lr2e-3_40ep model=gru trainer.max_epochs=40 optimizer.lr=2e-3
+rnn/gcp_lstm_nodropout_40ep model=lstm trainer.max_epochs=40 module.encoder.dropout=0.0
