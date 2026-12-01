@@ -122,7 +122,9 @@ def main(config: DictConfig):
     # Validate and test on the best checkpoint (if training), or on the
     # loaded `config.checkpoint` (otherwise)
     val_metrics = trainer.validate(module, datamodule)
-    test_metrics = trainer.test(module, datamodule)
+    # Test feeds whole sessions at once, which MPS gets wrong (see utils)
+    test_trainer = utils.trainer_for_test(trainer)
+    test_metrics = test_trainer.test(module, datamodule)
 
     results = {
         "val_metrics": val_metrics,
@@ -142,6 +144,7 @@ def main(config: DictConfig):
         overrides=list(HydraConfig.get().overrides.task),
         repo=Path(working_dir),
     )
+    record["test_device"] = type(test_trainer.accelerator).__name__
     run_dir.joinpath("results.json").write_text(json.dumps(record, indent=2))
 
 
