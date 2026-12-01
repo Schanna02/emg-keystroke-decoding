@@ -350,3 +350,8 @@ Nothing is open.
   - The budget excludes credits, so alerts fire on real usage.
 - 2026-11-30: Found that the Apple GPU (MPS) gives wrong results on the full-session test pass (test CER 457% vs 28.4% on CPU).
   - The test pass now runs on CPU for Mac runs (see `01_tds.md` Run 1b).
+- 2026-11-30: **GCP cap raised from $45 to $250** (Samir: use the $300 trial up to $250, never his own money).
+  - Budget alerts at 20/50/80/90/100% of $250, credits excluded.
+  - GPU quota approved (1).
+  - L4 benchmark: about 43 s/epoch on g2-standard-4, no faster than the Mac, because the 4 vCPUs are the bottleneck.
+  - Details in `gcp_budget.md`. Next steps pending Samir's decision.
