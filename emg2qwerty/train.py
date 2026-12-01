@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 @hydra.main(version_base=None, config_path="../config", config_name="base")
 def main(config: DictConfig):
     log.info(f"\nConfig:\n{OmegaConf.to_yaml(config)}")
+    run_dir = Path(HydraConfig.get().runtime.output_dir)
 
     # Add working dir to PYTHONPATH
     working_dir = get_original_cwd()
@@ -102,7 +103,8 @@ def main(config: DictConfig):
 
     if config.train:
         # Check if a past checkpoint exists to resume training from
-        checkpoint_dir = Path.cwd().joinpath("checkpoints")
+        # (Hydra does not chdir here, so use its output dir rather than cwd)
+        checkpoint_dir = run_dir.joinpath("checkpoints")
         resume_from_checkpoint = utils.get_last_checkpoint(checkpoint_dir)
         if resume_from_checkpoint is not None:
             log.info(f"Resuming training from checkpoint {resume_from_checkpoint}")
@@ -140,7 +142,7 @@ def main(config: DictConfig):
         overrides=list(HydraConfig.get().overrides.task),
         repo=Path(working_dir),
     )
-    Path("results.json").write_text(json.dumps(record, indent=2))
+    run_dir.joinpath("results.json").write_text(json.dumps(record, indent=2))
 
 
 if __name__ == "__main__":
