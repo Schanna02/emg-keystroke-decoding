@@ -1,0 +1,41 @@
+# Final comparison: GCP (NVIDIA L4), 3 seeds
+
+- **Settings:** 150-epoch final per architecture, seeds 1501 / 1502 / 1503. Each architecture uses the settings it chose in its results file (01–04). Hardware is identical for all runs (g2-standard-8 + L4, `num_workers=8`); VMs differ by zone only.
+- **This is the headline table.** [comparison_mac.md](comparison_mac.md) (one seed per architecture, plus extra seeds for the top two) checks that the ranking holds on different hardware.
+- **Numbers:** mean ± sample standard deviation over seeds. val/CER is what decisions use; test is reported, never tuned on.
+- **Test columns:**
+  - *full session* feeds the ~19-min test session in one pass;
+  - *chunked* uses overlapping 5 s windows (stride 2 s, each output taken from the window where it is most central).
+  - The Conformer can only be tested chunked (attention over 19 min doesn't fit in memory). For the RNN-type models, full and chunked agree within ~0.2 on average, so the chunked column is the fair cross-model comparison.
+- **Status (Dec 2, 13:30):** Conformer and hybrid complete. TDS has 1 of 3 seeds, the GRU 0 of 3 (queue 6, running; done tonight).
+
+## Summary
+
+| Architecture | Params | Seeds | val/CER | test/CER (full session) | test/CER (chunked) | Train time / seed |
+|---|---|---|---|---|---|---|
+| TDS (baseline) | 5.29 M | 1 of 3 | 19.36 | 21.22 | pending re-test | 1.9 h |
+| BiGRU (RNN) | — | 0 of 3 | queue 6 | | | |
+| CNN + BiGRU hybrid (2× downsample) | 5.10 M | 3 | 13.53 ± 0.31 | 14.65 ± 0.30 | 14.69 ± 0.45 | ~1.9 h |
+| **Conv + Conformer** | 5.34 M | 3 | **12.21 ± 0.16** | n/a | **13.90 ± 0.55** | ~1.8 h |
+
+## Per-seed results
+
+| Architecture | Run | Seed | val/CER | test/CER full | test/CER chunked | Best epoch | Commit |
+|---|---|---|---|---|---|---|---|
+| TDS | `tds/gcp_final_150ep_s1501` (Run GF) | 1501 | 19.36 | 21.22 | — | 129 | see 01_tds.md |
+| TDS | `tds/gcp_final_150ep_s1502` | 1502 | queue 6 | | | | |
+| TDS | `tds/gcp_final_150ep_s1503` | 1503 | queue 6 | | | | |
+| BiGRU | `rnn/gcp_gru_final_150ep_s1501` | 1501 | queue 6 (running) | | | | |
+| BiGRU | `rnn/gcp_gru_final_150ep_s1502` | 1502 | queue 6 | | | | |
+| BiGRU | `rnn/gcp_gru_final_150ep_s1503` | 1503 | queue 6 | | | | |
+| Hybrid | `hybrid/gcp_hgru_ds2_final_150ep` (HF-GCP) | 1501 | 13.20 | 14.33 | 14.26 | | a69376e |
+| Hybrid | `hybrid/gcp_hgru_ds2_final_150ep_s1502` | 1502 | 13.82 | 14.70 | 14.65 | 129 | 1e11a84 |
+| Hybrid | `hybrid/gcp_hgru_ds2_final_150ep_s1503` | 1503 | 13.58 | 14.93 | 15.15 | | 1e11a84 |
+| Conformer | `transformer/gcp_conformer_final_150ep` (TF-GCP) | 1501 | 12.07 | n/a | 13.49 | 123 | dec0783 |
+| Conformer | `transformer/gcp_conformer_final_150ep_s1502` | 1502 | 12.18 | n/a | 14.52 | 116 | 1e11a84 |
+| Conformer | `transformer/gcp_conformer_final_150ep_s1503` | 1503 | 12.38 | n/a | 13.70 | 119 | 1e11a84 |
+
+## Reading so far
+- **Conformer vs hybrid:** the mean gap is 1.3 val / 0.8 test (chunked), under the 2-point bar for a single run, but **every Conformer seed beats every hybrid seed on val** (worst Conformer 12.38 < best hybrid 13.20), and the gap is ~5 seed standard deviations. With 3 seeds each that is a consistent, if modest, win for the Conformer.
+- Seed spread is small (val std 0.16–0.31), so the 2-point rule used for single-seed tuning decisions was conservative.
+- The RNN row on GCP is the BiGRU (it beat the BiLSTM on GCP, G2 16.77 vs G1 19.38); the Mac table's RNN row is the LSTM because the GRU is ~6× slower on MPS (see 02_rnn.md).
