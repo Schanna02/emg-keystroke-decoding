@@ -24,8 +24,12 @@ Hypothesis H4 (project_plan.md section 4): removing augmentation causes overfitt
 |---|---|---|---|---|---|
 | all on = Mac Conformer final (`transformer/mac_conformer_final_150ep`) | 12.78 | 13.14 | 138 | 3.5 h (GPU shared) | 77376b9 |
 | all off (`aug/mac_conformer_all_off_150ep`) | 13.85 | **15.67** | 134 | 1.8 h (GPU alone) | 9deec25 (clean) |
+| no temporal jitter (`aug/mac_conformer_no_jitter_150ep`) | **14.98** | **15.97** | 135 | 1.8 h (GPU alone) | ec676fd (clean) |
 
 - Command: `scripts/run_experiment.sh aug/mac_conformer_all_off_150ep model=conformer trainer.max_epochs=150 'transforms.train=[${to_tensor},${logspec}]'` (override confirmed in the run's saved config).
 - **Takeaway:** with longer training, augmentation helps **test by 2.5 points** (13.14 vs 15.67) but val by only 1.1. Augmentation's main effect is on generalization to the unseen test session, which is what it's for. The val set (1 session) is too small and close to training to show it reliably — consistent with the 40-epoch results, where "all on" also had the best test CER.
 - Caveat: one seed each; the test numbers aren't used for decisions, but here they are the point of the experiment (reported, not tuned on).
+- **No-jitter follow-up** (command as above with `'transforms.train=[${to_tensor},${band_rotation},${logspec},${specaug}]'`): val 14.98, test 15.97. Removing jitter alone costs **2.2 val / 2.8 test** points vs all on, a real difference by the 2-point rule, and it reproduces the 40-epoch finding (+2.0). **Temporal jitter is the augmentation that matters most for this model**, the opposite of H4's predicted ranking.
+- Odd detail: no-jitter is slightly worse than all-off on val (14.98 vs 13.85), i.e. rotation + SpecAugment without jitter didn't help. One seed each, so this ordering (a 1.1-point gap) is within noise and isn't claimed.
+- Why jitter might matter here (hypothesis for the write-up): the Conformer has the finest time resolution of our models (attention over every step after 2× downsampling), so it can latch onto exact left/right-hand timing; jitter breaks that shortcut.
 
