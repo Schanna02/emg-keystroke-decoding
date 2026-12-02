@@ -61,3 +61,27 @@ Same recipe as the TDS curve; model = the hybrid GRU final configuration (`model
   - **The hybrid is better than TDS at every data size** (24.30 vs 30.93 at 4 sessions; 16.57 vs 22.60 at 12), and the gap is largest at the smallest size (6.6 points at 4 sessions, ~6 at 12). The recurrent model makes better use of little data rather than needing more of it.
   - Caveat: the 16-session point is from GCP (Mac–GCP noise ~1 point); one seed per point.
 
+## Attempt 2, conv + Conformer, equal training steps (~4,800), GCP L4 (Dec 2, queue 5 on emg-alt4)
+
+| Train sessions | Epochs (warmup) | val/CER | test/CER chunked (not used) | Best epoch | Train time | Commit |
+|---|---|---|---|---|---|---|
+| 4 | 160 (40) | **22.40** | 22.65 | 141 | 38 min | 1e11a84 |
+| 8 | 80 (20) | **17.41** | 17.74 | 69 | 32 min | 1e11a84 |
+| 12 | 53 (13) | **16.06** | 15.04 | 50 | 31 min | 1e11a84 |
+| 16 (`aug/gcp_conformer_all_on_40ep`, GCP) | 40 (10) | **13.74** | 14.31 | 34 | 30 min | dec0783 |
+
+- Commands: `scripts/run_experiment.sh transformer/d2_train{4,8,12}_4800steps model=conformer user=single_user_train{4,8,12} trainer.max_epochs={160,80,53} lr_scheduler.scheduler.warmup_epochs={40,20,13}`. All clean. The whole curve is on GCP L4s.
+
+## All three curves (val/CER, equal steps)
+
+| Train sessions | TDS (GCP) | Hybrid GRU (Mac; 16 = GCP) | Conformer (GCP) |
+|---|---|---|---|
+| 4 | 30.93 | 24.30 | **22.40** |
+| 8 | 24.61 | 19.05 | **17.41** |
+| 12 | 22.60 | 16.57 | **16.06** |
+| 16 | 21.95 | 15.11 | **13.74** |
+
+- **H5 part 1 (diminishing returns): supported** for all three models.
+- **H5 part 2 ("the Transformer's curve is steepest at 100%, TDS flattens earliest"): partly supported.** The Conformer gains the most from the last 4 sessions (12 → 16: −2.3, vs hybrid −1.5, TDS −0.65), so it's the model most likely to keep improving with more data; TDS flattens earliest. But the Conformer is also best at every size, including 4 sessions — attention (with conv) did **not** need more data than the others here.
+- Ranking is the same at every data size: Conformer < hybrid < TDS.
+
