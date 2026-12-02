@@ -32,7 +32,11 @@ We compare four encoder families for decoding keystrokes from wrist surface EMG 
 \section{Introduction}
 % Story: (1) sEMG typing; (2) the question: which inductive bias suits ~4 h of one user's data;
 % (3) four families at matched size, plus (b) and (d) to explain *why*; (4) headline findings.
-\todo{1 paragraph motivation (emg2qwerty, wearable typing), 1 paragraph question + contributions list}
+Typing without a keyboard is a natural target for wrist-worn surface electromyography (sEMG): the muscles that move the fingers sit in the forearm, so a band on each wrist records the motor commands for every keystroke, including subtle ones. The emg2qwerty dataset \cite{sivakumar2024emg2qwerty} makes this a benchmark. Each session pairs two 16-channel sEMG wristbands, sampled at 2\,kHz, with the exact keys typed, and the task is to decode the character sequence, like speech recognition with muscle signals instead of audio. The reference model is a time-depth-separable (TDS) convolutional network \cite{hannun2019tds} trained with CTC \cite{graves2006ctc}.
+
+A practical decoder would be personalized, trained on a few hours of one person's data. That makes the choice of \emph{inductive bias} central. Convolutions assume that what matters is local in time. Recurrent networks carry context across the whole input window. Attention \cite{vaswani2017attention} assumes nothing and must learn temporal structure from data, which is usually thought to need a lot of data. We ask which of these assumptions fits single-user sEMG typing, with about four hours of one subject's recordings. Our comparison is size-matched (all encoders within about 5\% of TDS's 4.8M parameters), uses one shared front end, loss, and training recipe, and evaluates on three seeds, so differences can be attributed to the encoder. Two further studies explain the result. A data-efficiency study (4 to 16 training sessions, with equal optimizer steps) tests whether the ranking depends on data volume. An augmentation ablation tests which invariances the best model relies on.
+
+Our main finding is that attention works on this small dataset, but only with locality built in. A plain Transformer is the worst model we trained. Adding a convolutional front end brings it level with a CNN+RNN hybrid, and a Conformer \cite{gulati2020conformer}, which also places convolution inside each attention block, is the best model at every data size we tested.
 
 Contributions:
 \begin{itemize}
@@ -126,13 +130,20 @@ At 40 epochs, removing temporal jitter is the only single change that hurts (15.
 
 % ------------------------------------------------------------------
 \section{Discussion and limitations}
-\todo{single subject; greedy decoding without LM; 1 validation session (noisy selection, mitigated by seeds); Mac results single-seed; Transformer tested chunked only; 2-point rule conservative given seed std 0.2--0.5}
+\textbf{Locality is the bias that matters; long context is what it buys.} Every model that beats TDS sees more than TDS's 1\,s receptive field: the RNNs and the hybrid see the full 4\,s window, and attention sees all of it. Long context alone is not enough, though. The plain Transformer has it and fails, while the same attention layers do well once a convolution has summarized local muscle activity. The Conformer result suggests the two biases are complementary rather than redundant: convolution extracts short activation patterns, and attention relates them across keystrokes. The data-efficiency curves argue against the usual explanation for why attention needs a lot of data: with convolution supplying locality, the Conformer is the \emph{most} data-efficient model, already best at 4 sessions (about one hour). What the plain Transformer lacked was locality, not data. We also note that it spent its first several epochs at the CTC blank plateau, so part of its deficit at 40 epochs may be slow optimization rather than capacity.
+
+\textbf{Generalizing to a new session.} We expected (H1) that bidirectional RNNs, trained on 4\,s clips but tested on a 19-minute session, would show a larger validation-to-test gap than TDS. The opposite happened. The TDS gap is 2.9 points on the Mac and 1.9 on GCP, against 0.4--1.7 for the RNN, hybrid and Conformer. A model that sees more context seems to rely less on session-specific details, which is also consistent with the augmentation results: augmentation mattered more on test than on validation (2.5 vs.\ 1.1 points at 150 epochs).
+
+\textbf{Which augmentation matters.} Temporal jitter, which shifts the two wristbands' signals relative to each other by up to 60\,ms, was the only augmentation whose removal clearly hurt. Band rotation, which we expected to matter most, did not. One explanation is that band rotation simulates electrode shifts between sessions and users, and with one user whose band placement is consistent there is little shift to simulate. Jitter, by contrast, prevents a fine-grained model from latching onto the exact left/right timing of training sessions, a shortcut the Conformer, with the finest time resolution of our models, may be especially able to exploit. This explanation is a hypothesis we did not test directly. \todo{update with the 3-seed no-jitter / all-off results from queue 7}
+
+\textbf{Methodological lessons.} Three choices changed our conclusions and are easy to get wrong. (1) \emph{Data-efficiency curves must hold optimizer steps constant}, not epochs. With fixed epochs, the 4-session TDS point was 90.7 CER (under-trained, stuck at the blank plateau), against 30.9 with equal steps. (2) \emph{Chunked inference needs wide margins for bidirectional models.} 0.5\,s margins inflated LSTM test CER from 15.2 to 23.0, and 1.5\,s margins recover the full-session number. (3) \emph{Cross-hardware replication and control runs catch silent bugs.} Running the same configuration on two backends exposed two PyTorch Apple-GPU bugs, and a dropout-off control run later showed that our first diagnosis of one of them (``dropout is skipped'') was wrong: the backend corrupts the LSTM's forward pass during training.
+
+\textbf{Limitations.} All results are for a single subject, so we cannot say whether the ranking holds across users, where band rotation may matter more. Decoding is greedy, without a language model, so absolute CERs are higher than what a deployed system would reach, though the comparison between encoders is unaffected. Model selection uses one 14-minute validation session. We mitigate its noise with a conservative 2-point rule and three final seeds, and the seed spread we observed (0.2--0.5 CER) suggests the rule was stricter than necessary. The Conformer can only be evaluated with chunked inference; we checked that chunking changes the other models' test CER by at most 0.25 on any run (and not at all for TDS). Finally, each encoder was tuned with a small, equal budget of about five 40-epoch runs, so better configurations of every family likely exist; the comparison is fair, not exhaustive.
 
 \section{Conclusion}
 \todo{3--4 sentences}
 
 \small
 \bibliographystyle{plain}
-% \bibliography{refs}  % emg2qwerty (Sivakumar et al. 2024), TDS (Hannun et al. 2019), CTC (Graves 2006),
-%                      % Transformer (Vaswani 2017), Conformer (Gulati 2020), SpecAugment (Park 2019)
+\bibliography{refs}
 \end{document}
