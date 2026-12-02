@@ -428,3 +428,4 @@ Nothing is open.
 
 - 2026-12-02 ~03:50: **Mac (idle) runs a (b) follow-up:** Conformer 150 epochs with **all augmentation off** (`aug/mac_conformer_all_off_150ep`), to compare with the Mac final (all on, 12.78). The 40-epoch ablation may be too short for overfitting to show; this tests that directly. Cost if not useful: ~3 h of otherwise idle Mac time.
 - 2026-12-02 ~05:25: **(b) 150-epoch follow-up:** Conformer with all augmentation off: val 13.85, test 15.67 (chunked), vs all on 12.78 / 13.14. Augmentation helps test by 2.5 points at 150 epochs; the 40-epoch ablation understated it. Mac idle until the next decision.
+- 2026-12-02 ~05:30: **Mac runs a second (b) follow-up:** Conformer 150 epochs **without temporal jitter** (`aug/mac_conformer_no_jitter_150ep`), the only single augmentation that mattered at 40 epochs (15.75 vs 13.74). Tests whether that holds with full training. ~1.8 h.
