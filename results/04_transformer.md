@@ -62,11 +62,16 @@ All three 40-epoch screens run on the Mac (M4 Pro, MPS), sharing the GPU with th
 - val/CER: **13.07**    test/CER: chunked 14.50
 - Takeaway: **best 40-epoch result of the project.** 2.9 better than B (a real difference by the 2-point rule) and 2.0 better than the hybrid (borderline). Convolution inside each attention block is what helps: local patterns from the conv module + long-range context from attention.
 
-### Run T3 (A): plain Transformer, lr 1e-3, 40 epochs, Mac        (2026-12-01, running)
+### Run T3 (A): plain Transformer, lr 1e-3, 40 epochs, Mac        (2026-12-01)
 - Config: `model=transformer` (front end → linear → 6 pre-LN layers, d 256, no conv, no downsample)
-- Commit: a69376e    Log dir: logs/transformer/mac_transformer_40ep    Started 11:54
-- Status at 14:00: **epoch 5 of 40, val/CER still 100%** (blank plateau). Very slow: ~15 min/epoch vs ~1 min for B and C, because it attends over all ~625 steps with 6 layers (B and C attend over ~300 steps with 2–3 layers) and it shares the GPU with the hybrid final. Projected to finish late tonight.
-- Early read: consistent with H3 (attention alone struggles on little data). Per the design, if it is still on the plateau at 40 epochs, that gets reported and it gets one longer run so "slow start" isn't mistaken for "bad model".
+- Commit: a69376e (clean)    Log dir: logs/transformer/mac_transformer_40ep
+- Command: scripts/run_experiment.sh transformer/mac_transformer_40ep model=transformer trainer.max_epochs=40
+- Params: encoder 4,935,936    Epochs: 40 (best: epoch 37)    Train time: 10.4 h (11:54–22:19), shared the GPU with the hybrid and Conformer finals the whole time (~15 min/epoch while shared)
+- val/CER: **24.04**    test/CER: chunked 24.92
+- Takeaway:
+  - **Worst of the three by far** (B 15.95, C 13.07), and worse than the TDS baseline at 40 epochs. Supports H3: attention alone, without a local conv front end, struggles on ~3 h of data.
+  - Slow start: val CER stayed at 100% (blank plateau) until about epoch 10, then fell steadily; still improving at the end. It did leave the plateau, so the design's "one longer run if still on the plateau" isn't triggered. A longer run might close some of the gap, but not 11 points.
+  - Also the most expensive: 6 layers of attention over all ~625 steps vs 2–3 layers over ~300 for B and C.
 
 ### Winner and finals (decided Dec 1, ~18:45)
 - **Winner: C (conv + Conformer).** 13.07 vs B 15.95 (≥ 2 points). A was at 29.97 by epoch 26, far behind.
