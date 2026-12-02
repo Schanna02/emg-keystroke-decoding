@@ -1,0 +1,7 @@
+# Queue 4 (Dec 1 evening): Day 4 winner = conv + Conformer (Mac screen 13.07 vs
+# B 15.95; A still near the plateau). Learning-rate check first (Transformers are
+# lr/warmup-sensitive), then the 150-epoch GCP final at the default lr 1e-3.
+# If an lr check wins by >= 2 points, a final at that lr gets appended (add_to_queue.sh).
+transformer/gcp_conformer_lr5e-4_40ep model=conformer trainer.max_epochs=40 optimizer.lr=5e-4
+transformer/gcp_conformer_lr2e-3_40ep model=conformer trainer.max_epochs=40 optimizer.lr=2e-3
+transformer/gcp_conformer_final_150ep model=conformer trainer.max_epochs=150
