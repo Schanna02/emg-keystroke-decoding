@@ -1,0 +1,138 @@
+% emg2qwerty final project report (NeurIPS format, 7 pages max excluding references).
+% Skeleton drafted Dec 2 from results/ (every number below is traceable to a results file;
+% the file is named in a comment next to it). \todo{} marks what is still pending.
+%
+% Build: put neurips_2024.sty (from the NeurIPS website) next to this file, then
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+\documentclass{article}
+\usepackage[preprint]{neurips_2024}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{../results/figures/}}
+
+\title{Convolution Inside Attention: Comparing Four Encoder Families\\for Single-User sEMG Typing Decoding}
+
+\author{\todo{Full name} \\ UCLA \\ \texttt{schanna@g.ucla.edu}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We compare four encoder families for decoding keystrokes from wrist surface EMG on one subject of the emg2qwerty dataset, at a matched size of about 5M parameters and with CTC training: the TDS convolutional baseline, a bidirectional RNN, a CNN+RNN hybrid, and a Transformer family (plain, convolutional front end, and Conformer). A conv front end followed by Conformer layers is best, at a validation CER of $12.21 \pm 0.16$ and a test CER of $13.90 \pm 0.55$ over three seeds, against $19.36$ / $21.22$ for TDS \todo{TDS 3-seed mean}. Attention alone does poorly at this data scale (24.0 validation CER at 40 epochs), but adding local convolution, first before and then inside the attention layers, removes the gap. A data-efficiency study with equal training steps shows the Conformer is best at every data size, from 4 to 16 sessions. An augmentation ablation finds that temporal jitter, not band rotation, is the augmentation this model depends on most.
+\end{abstract}
+
+% ------------------------------------------------------------------
+\section{Introduction}
+% Story: (1) sEMG typing; (2) the question: which inductive bias suits ~4 h of one user's data;
+% (3) four families at matched size, plus (b) and (d) to explain *why*; (4) headline findings.
+\todo{1 paragraph motivation (emg2qwerty, wearable typing), 1 paragraph question + contributions list}
+
+Contributions:
+\begin{itemize}
+  \item A size-matched comparison (4.8--5.4M parameters) of convolutional, recurrent, hybrid, and attention encoders, with a three-seed final evaluation.
+  \item A ladder of three Transformer variants that isolates what attention needs on small data: a local convolutional front end, then convolution inside each block.
+  \item Chunked test-time inference for the 19-minute test session, validated against full-session inference for every model that can run both.
+  \item Data-efficiency curves with equal optimizer steps per point, which exposed and removed a common confound.
+  \item An augmentation ablation at 40 and 150 epochs.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Methods}
+
+\subsection{Data and evaluation}
+% results/d_data_efficiency.md (session counts), project_plan.md section 2
+Single subject (user 89335547) of emg2qwerty: 16 training sessions (about 256 minutes), 1 validation session, and 1 test session (about 19 minutes). Inputs are log-spectrograms (64-point FFT, hop 16, so 125 Hz) of both wristbands' 16 channels. Training uses 4 s windows with 1 s of padding. All model and hyperparameter selection uses \emph{validation} CER only. Test CER is reported once per final model. Decoding is greedy CTC with no language model.
+
+\textbf{Chunked inference.} The Transformer cannot attend over a 19-minute sequence, so every model is also tested with overlapping 5 s windows (stride 2 s). Each output step is taken from the window where it is most central. For TDS, chunked and full-session CER are identical. For the bidirectional RNNs, they agree within 0.1--0.2 CER on average. A first setting with 0.5 s margins inflated LSTM test CER from 15.2 to 23.0 (bidirectional models are unreliable within about 1 s of a window edge). We report this as a practical pitfall. % results/04_transformer.md "Choosing the chunk settings"
+
+\subsection{Models}
+% results/01_tds.md, 02_rnn.md, 03_hybrid.md, 04_transformer.md (configs + param counts)
+All models share the front end (spectrogram normalization, rotation-invariant MLP per band) and a linear CTC head. Only the encoder differs, size-matched to TDS (encoder $\approx$4.8M; totals 5.1--5.7M).
+\begin{itemize}
+  \item \textbf{TDS} (baseline): 4 time-depth-separable conv blocks, kernel 32 (about 1 s receptive field).
+  \item \textbf{BiLSTM / BiGRU}: 3 bidirectional layers (256 / 300 units per direction), inter-layer dropout 0.2.
+  \item \textbf{CNN + BiGRU hybrid}: 2 TDS blocks $\rightarrow$ 2$\times$ average-pool in time $\rightarrow$ 2-layer BiGRU (224 per direction).
+  \item \textbf{Transformer family}: (A) plain pre-LN Transformer, 6 layers, $d=256$; (B) 2 TDS blocks $\rightarrow$ 2$\times$ downsample $\rightarrow$ 3 Transformer layers; (C) the same front end $\rightarrow$ 2 Conformer layers ($d=224$, conv kernel 31). All use sinusoidal positions.
+\end{itemize}
+
+\subsection{Training and tuning protocol}
+% project_plan.md section 5; configs/optimizer, lr_scheduler
+Adam, learning rate $10^{-3}$, 10-epoch linear warmup then cosine decay, batch 32, gradient clipping at 1.0 for recurrent and attention models, and the standard augmentations (band rotation, temporal jitter up to 60 ms, SpecAugment). Each architecture gets about 5 tuning runs at 40 epochs (learning rate $\{5\!\times\!10^{-4}, 10^{-3}, 2\!\times\!10^{-3}\}$ plus architecture-specific knobs). A change is adopted only if it improves validation CER by at least 2 points; ties keep the default. Finals train for 150 epochs. The headline table uses three seeds on identical GPUs (NVIDIA L4). A second hardware platform (Apple M4 Pro) gives a single-seed replication.
+
+\textbf{Correctness checks.} Cross-hardware replication exposed two silent bugs in PyTorch's Apple-GPU backend: wrong BatchNorm2d gradients, and LSTM inter-layer dropout being ignored (Mac val CER 59.9 vs 19.4 on the GPU cluster for the same config). Both were fixed with numerically verified workarounds before any reported run. \todo{1--2 sentences; good "lessons learned" material} % results/concepts.md, 02_rnn.md
+
+% ------------------------------------------------------------------
+\section{Results}
+
+\subsection{Architecture comparison}
+% results/comparison_gcp.md, comparison_mac.md
+\begin{table}[t]
+\centering
+\caption{150-epoch finals on NVIDIA L4, mean $\pm$ std over 3 seeds. Test CER is chunked (identical to full-session for TDS). The Mac replication is single-seed.}
+\label{tab:main}
+\begin{tabular}{lcccc}
+\toprule
+Encoder & Params & Val CER & Test CER & Mac val / test \\
+\midrule
+TDS (baseline) & 5.29M & \todo{19.36 (1 seed)} & \todo{21.22} & 18.54 / 21.44 \\
+BiGRU (Mac: BiLSTM) & \todo{} & \todo{queue 6} & \todo{} & 14.33 / 15.19 \\
+CNN + BiGRU & 5.10M & $13.53 \pm 0.31$ & $14.69 \pm 0.45$ & 14.13 / 15.02 \\
+Conv + Conformer & 5.34M & $\mathbf{12.21 \pm 0.16}$ & $\mathbf{13.90 \pm 0.55}$ & 12.78 / 13.14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{fig1_architectures.pdf}\hfill
+\includegraphics[width=0.36\linewidth]{fig2_training_curves.pdf}
+\caption{Left: final CER per architecture (bars are means; dots are seeds). Right: validation CER during training (Mac, seed 1501).}
+\label{fig:arch}
+\end{figure}
+
+\todo{Discuss. Draft points:}
+\begin{itemize}
+  \item \textbf{H1} (RNN beats TDS but has a larger val--test gap): first half supported (14.3 vs 18.5 val on Mac). Second half \emph{not} supported: the LSTM's gap is 0.9 vs 2.9 for TDS, so long context helps generalization to the unseen test session.
+  \item \textbf{H2} (hybrid best overall): not supported. The hybrid ties the plain RNN (Mac 14.13 vs 14.33) and loses to the Conformer on every seed.
+  \item \textbf{H3} (Transformer does not beat the others): supported for plain attention (24.0 at 40 epochs, below even TDS) and \emph{refuted} for the Conformer.
+  \item Conformer vs hybrid: a 1.3-point mean gap, but every Conformer seed beats every hybrid seed, about 5 seed-stds apart.
+\end{itemize}
+
+\subsection{What attention needs on small data: the Transformer ladder}
+% results/04_transformer.md (Runs T1-T3)
+At 40 epochs, validation CER goes from 24.04 (A, plain) to 15.95 (B, conv front end) to 13.07 (C, Conformer). Each step is a real improvement (at least 2.9 points). B ties the hybrid that has the same front end (15.11), so with locality supplied, attention and recurrence are interchangeable for sequence modeling. Convolution \emph{inside} attention gives the further gain. A also stayed at the CTC blank plateau (100\% CER) for its first several epochs, and each epoch cost more than 10$\times$ as much as B or C. \todo{tie to inductive bias, Conformer literature}
+
+\subsection{Data efficiency}
+% results/d_data_efficiency.md
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.48\linewidth]{fig3_data_efficiency.pdf}\hfill
+\includegraphics[width=0.5\linewidth]{fig4_augmentation.pdf}
+\caption{Left: validation CER vs.\ amount of training data, with equal optimizer steps (about 4{,}800) at every point. Right: augmentation ablation on the Conformer.}
+\label{fig:deff-aug}
+\end{figure}
+Holding \emph{optimizer steps} fixed was essential. With fixed epochs, the 4-session TDS run stayed at 90.7 CER (under-trained), and with equal steps it reached 30.9. Diminishing returns hold for all three models (\textbf{H5}, first half). The Conformer is best at every size, including 4 sessions, which contradicts the expectation that attention needs more data. It also gains the most from the last 4 sessions ($-2.3$ vs $-1.5$ hybrid and $-0.65$ TDS). TDS flattens earliest.
+
+\subsection{Augmentation}
+% results/b_augmentation.md
+At 40 epochs, removing temporal jitter is the only single change that hurts (15.75 vs 13.74). Removing band rotation or SpecAugment changes CER by less than 1 point. At 150 epochs the effect is clearer on \emph{test}: all-off 15.67 and no-jitter 15.97, vs all-on 13.14. \textbf{H4}'s predicted ranking (rotation $>$ SpecAugment $>$ jitter) is reversed for this single-user, single-band setting. \todo{explanation: fine time resolution of the Conformer; rotation matters across sessions/users}
+
+% ------------------------------------------------------------------
+\section{Discussion and limitations}
+\todo{single subject; greedy decoding without LM; 1 validation session (noisy selection, mitigated by seeds); Mac results single-seed; Transformer tested chunked only; 2-point rule conservative given seed std 0.2--0.5}
+
+\section{Conclusion}
+\todo{3--4 sentences}
+
+\small
+\bibliographystyle{plain}
+% \bibliography{refs}  % emg2qwerty (Sivakumar et al. 2024), TDS (Hannun et al. 2019), CTC (Graves 2006),
+%                      % Transformer (Vaswani 2017), Conformer (Gulati 2020), SpecAugment (Park 2019)
+\end{document}
