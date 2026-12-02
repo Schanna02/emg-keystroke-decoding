@@ -68,6 +68,11 @@ All three 40-epoch screens run on the Mac (M4 Pro, MPS), sharing the GPU with th
 - Status at 14:00: **epoch 5 of 40, val/CER still 100%** (blank plateau). Very slow: ~15 min/epoch vs ~1 min for B and C, because it attends over all ~625 steps with 6 layers (B and C attend over ~300 steps with 2–3 layers) and it shares the GPU with the hybrid final. Projected to finish late tonight.
 - Early read: consistent with H3 (attention alone struggles on little data). Per the design, if it is still on the plateau at 40 epochs, that gets reported and it gets one longer run so "slow start" isn't mistaken for "bad model".
 
+### Winner and finals (decided Dec 1, ~18:45)
+- **Winner: C (conv + Conformer).** 13.07 vs B 15.95 (≥ 2 points). A was at 29.97 by epoch 26, far behind.
+- **Ruling: the Mac 150-epoch final starts now at the default lr 1e-3, before the lr check.** The lr check (5e-4 / 2e-3) is queued on GCP, but GCP has had no L4s since 18:04, and the Mac GPU is free now that the hybrid final is done. Every other architecture kept lr 1e-3 after its check (TDS, GRU, hybrid). Cost if wrong: if an lr check wins by ≥ 2 points, the Mac final is re-run at that lr (~2–3 h).
+- Mac final: `transformer/mac_conformer_final_150ep` (started ~18:45, shares the GPU with A until A finishes). GCP final: `transformer/gcp_conformer_final_150ep` in queue 4.
+
 ## Ideas not tried
 - Relative positional encoding (Conformer papers use it; torchaudio's Conformer has none, so we add sinusoidal positions).
 - Padding masks; longer warmup for A if it is slow to start.
