@@ -1,0 +1,13 @@
+# Queue 5 (Dec 2, overnight, launched when emg-alt3 stops after queue 4).
+# Samir: "keep it busy with other testing since a slot is available".
+# 1. (d) Conformer, 4/8/12 sessions (4800 steps). The 4-session run resumes
+#    from last.ckpt (cut off by queue 4's 6 h stop); the others start fresh.
+transformer/d2_train4_4800steps model=conformer user=single_user_train4 trainer.max_epochs=160 lr_scheduler.scheduler.warmup_epochs=40
+transformer/d2_train8_4800steps model=conformer user=single_user_train8 trainer.max_epochs=80 lr_scheduler.scheduler.warmup_epochs=20
+transformer/d2_train12_4800steps model=conformer user=single_user_train12 trainer.max_epochs=53 lr_scheduler.scheduler.warmup_epochs=13
+# 2. Final-comparison seeds (GCP table = mean +- std over 3 seeds; seed 1501 already done).
+#    Best two models first, so the Conformer-vs-hybrid question is answered soonest.
+transformer/gcp_conformer_final_150ep_s1502 model=conformer trainer.max_epochs=150 seed=1502
+hybrid/gcp_hgru_ds2_final_150ep_s1502 model=hybrid_gru trainer.max_epochs=150 module.encoder.downsample=2 seed=1502
+transformer/gcp_conformer_final_150ep_s1503 model=conformer trainer.max_epochs=150 seed=1503
+hybrid/gcp_hgru_ds2_final_150ep_s1503 model=hybrid_gru trainer.max_epochs=150 module.encoder.downsample=2 seed=1503
