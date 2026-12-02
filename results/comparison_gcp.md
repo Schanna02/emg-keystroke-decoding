@@ -13,7 +13,7 @@
 
 | Architecture | Params | Seeds | val/CER | test/CER (full session) | test/CER (chunked) | Train time / seed |
 |---|---|---|---|---|---|---|
-| TDS (baseline) | 5.29 M | 1 of 3 | 19.36 | 21.22 | pending re-test | 1.9 h |
+| TDS (baseline) | 5.29 M | 1 of 3 | 19.36 | 21.22 | 21.22 | 1.9 h |
 | BiGRU (RNN) | — | 0 of 3 | queue 6 | | | |
 | CNN + BiGRU hybrid (2× downsample) | 5.10 M | 3 | 13.53 ± 0.31 | 14.65 ± 0.30 | 14.69 ± 0.45 | ~1.9 h |
 | **Conv + Conformer** | 5.34 M | 3 | **12.21 ± 0.16** | n/a | **13.90 ± 0.55** | ~1.8 h |
@@ -22,7 +22,7 @@
 
 | Architecture | Run | Seed | val/CER | test/CER full | test/CER chunked | Best epoch | Commit |
 |---|---|---|---|---|---|---|---|
-| TDS | `tds/gcp_final_150ep_s1501` (Run GF) | 1501 | 19.36 | 21.22 | — | 129 | see 01_tds.md |
+| TDS | `tds/gcp_final_150ep_s1501` (Run GF) | 1501 | 19.36 | 21.22 | 21.22 (`retest/gcp_tds_final_chunked`, Mac CPU, commit 0d849f0) | 129 | see 01_tds.md |
 | TDS | `tds/gcp_final_150ep_s1502` | 1502 | queue 6 | | | | |
 | TDS | `tds/gcp_final_150ep_s1503` | 1503 | queue 6 | | | | |
 | BiGRU | `rnn/gcp_gru_final_150ep_s1501` | 1501 | queue 6 (running) | | | | |

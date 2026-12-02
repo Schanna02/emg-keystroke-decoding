@@ -153,3 +153,9 @@ The plan and decision rules are in [project_plan.md](project_plan.md).
 
 - **Run F2** (`tds/final_150ep_bnfix`): `model=tds trainer.max_epochs=150`, lr 1e-3, batch 32, 10-epoch warmup + cosine, 4 × TDS blocks of 24 channels, kernel 32.
 - **val/CER 18.54, test/CER 21.44** on the Mac (M4 Pro, MPS training, CPU test pass), 5.29 M parameters, 2.0 h.
+
+### Re-test: GCP TDS final (Run GF), chunked        (2026-12-02)
+- The checkpoint (`epoch=129-step=15600.ckpt`) was copied off emg-alt's stopped disk (`logs/fetched/emg-alt/`) and re-tested on the Mac CPU (the GCP queue 3 attempt had failed: the checkpoint was on another VM).
+- Command: scripts/run_experiment.sh retest/gcp_tds_final_chunked model=tds train=False "checkpoint='<that checkpoint>'"    Commit: 0d849f0 (clean)
+- test/CER: full session **21.22**, chunked **21.22**: identical to each other and to the CUDA test of Run GF (21.22), as expected for TDS's fixed receptive field.
+
