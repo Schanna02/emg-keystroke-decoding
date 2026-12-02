@@ -111,6 +111,13 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
 - val/CER: **13.20**    test/CER: full session **14.33**, chunked 14.26
 - Takeaway: best finished model so far (LSTM F1: 14.33 val / 15.24 test). Full and chunked test agree within 0.1, more evidence that the chunked test is fair to bidirectional RNNs at stride 250. Params, train time and commit to be filled in when the logs are fetched off the stopped VM.
 
+### Run HF-Mac: hybrid GRU final, downsample 2, lr 1e-3, 150 epochs, Mac        (2026-12-01)
+- Hardware: Mac M4 Pro (MPS); full-session test on CPU    Commit: 95a110e (clean)    Log dir: logs/hybrid/mac_hgru_ds2_final_150ep
+- Command: scripts/run_experiment.sh hybrid/mac_hgru_ds2_final_150ep model=hybrid_gru trainer.max_epochs=150 module.encoder.downsample=2
+- Params: 5,098,003    Epochs: 150 (best: epoch 93)    Train time: 8.8 h (09:43–18:30; shared the GPU with the Transformer screens from 10:38, which slowed it from ~1.3 to ~1.9 s/step)
+- val/CER: **14.13**    test/CER: full session **15.11**, chunked **15.02** (re-test `retest/mac_hgru_final_chunked`, commit 3af0aeb, clean)
+- Takeaway: slightly better than the Mac LSTM final (14.33 / 15.24), a tie by the 2-point rule. The GCP copy of the same model got 13.20 / 14.33; the 0.9-point Mac–GCP gap is in line with TDS (18.54 vs 19.36, the other direction), i.e. seed / hardware noise.
+
 ### Speed of the hybrid on the Apple GPU (Dec 1)
 Measured training-step time on MPS (batch 32, 4 s windows, compute only):
 
@@ -126,3 +133,5 @@ Measured training-step time on MPS (batch 32, 4 s windows, compute only):
 - **Correctness check:** a hybrid GRU (d = 2) training step on MPS matches CPU exactly over 12 real batches (dropout off), and GRU dropout on MPS is applied correctly (test `test_recurrent_dropout_is_applied_on_mps_like_on_cpu[gru]`). So GRU on the Mac is safe; it's only slow.
 
 ## Final configuration
+- `model=hybrid_gru module.encoder.downsample=2`: front end → 2 TDS blocks (24 ch, kernel 32) → 2× average-pool in time → 2-layer BiGRU (224 per direction, dropout 0.2) → linear → CTC. lr 1e-3, 10-epoch warmup + cosine, gradient clip 1.0, 150 epochs.
+- Mac final (HF-Mac): val 14.13 / test 15.11. GCP final (HF-GCP): val 13.20 / test 14.33.
