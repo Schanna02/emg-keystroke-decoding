@@ -1,0 +1,15 @@
+# Queue 7 (Dec 2): runs after queue 6 stops. First the queue 6 lines again (finished ones are
+# skipped, a run cut off by the 10 h stop resumes from last.ckpt), then (b) seeds:
+# Samir approved more seeds for the augmentation finding (150-ep no-jitter and all-off, seeds 1502/1503;
+# all-on seeds = the Conformer GCP finals s1501-1503). GCP, so (b)'s 150-ep comparison is on one machine.
+rnn/gcp_gru_final_150ep_s1501 model=gru trainer.max_epochs=150 seed=1501
+tds/gcp_final_150ep_s1502 model=tds trainer.max_epochs=150 seed=1502
+rnn/gcp_gru_final_150ep_s1502 model=gru trainer.max_epochs=150 seed=1502
+tds/gcp_final_150ep_s1503 model=tds trainer.max_epochs=150 seed=1503
+rnn/gcp_gru_final_150ep_s1503 model=gru trainer.max_epochs=150 seed=1503
+aug/gcp_conformer_no_jitter_150ep_s1501 model=conformer trainer.max_epochs=150 seed=1501 transforms.train=[${to_tensor},${band_rotation},${logspec},${specaug}]
+aug/gcp_conformer_all_off_150ep_s1501 model=conformer trainer.max_epochs=150 seed=1501 transforms.train=[${to_tensor},${logspec}]
+aug/gcp_conformer_no_jitter_150ep_s1502 model=conformer trainer.max_epochs=150 seed=1502 transforms.train=[${to_tensor},${band_rotation},${logspec},${specaug}]
+aug/gcp_conformer_all_off_150ep_s1502 model=conformer trainer.max_epochs=150 seed=1502 transforms.train=[${to_tensor},${logspec}]
+aug/gcp_conformer_no_jitter_150ep_s1503 model=conformer trainer.max_epochs=150 seed=1503 transforms.train=[${to_tensor},${band_rotation},${logspec},${specaug}]
+aug/gcp_conformer_all_off_150ep_s1503 model=conformer trainer.max_epochs=150 seed=1503 transforms.train=[${to_tensor},${logspec}]
