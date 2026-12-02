@@ -132,7 +132,7 @@ Plain-language explanations of every technique in the code, so each can be expla
 PyTorch's MPS backend (version 2.3) silently computed wrong results in three places. None raised an error; each showed up only as a worse CER than the same run on GCP's NVIDIA GPU.
 1. **Long test input:** the test pass feeds a whole ~19-minute session at once; on MPS it gave 457% CER vs 28% on CPU. Fix: the test pass runs on the CPU (`utils.trainer_for_test`).
 2. **BatchNorm gradients:** the weight/bias gradients of `BatchNorm2d` (the first layer of every model) were off by more than 100%. Found because GCP TDS got 21.95 vs Mac 27.94 for the same run. Fix: `MpsSafeBatchNorm2d` computes batch norm from basic operations whose gradients are correct.
-3. **LSTM dropout skipped:** MPS's LSTM ignores the dropout between layers, so the model trained with no regularization (Mac 59.9 vs GCP 19.4 at 40 epochs). Fix: `RecurrentEncoder.layerwise_forward` runs one layer at a time and applies dropout itself.
+3. **LSTM with dropout computed wrong on MPS (corrected Dec 2):** in PyTorch 2.3, the Apple-GPU LSTM with inter-layer dropout > 0 computes a *wrong* output whenever gradients are being tracked (i.e., in every training step): about 4× too large and 390% off the correct no-dropout output, and the same every call (no randomness). With gradients off it just skips dropout, which is what our first check measured, so we first thought the bug was "dropout ignored". The GCP no-dropout control (20.65 vs 19.38 with dropout) shows missing dropout costs only ~1 point, so the Mac's 59.9 came from training on corrupted activations. Fix (unchanged, verified again): `RecurrentEncoder.layerwise_forward` runs one layer at a time and applies dropout itself; on MPS it now matches CPU's behavior (output 19.6% off the no-dropout output vs 19.7% on CPU; norm ratio 1.02).
 - **How they were found (the method):** run the identical config on both machines; when the results differ by more than the run-to-run noise (~0.5 points), compare the pieces one at a time on CPU vs MPS (forward output, gradients, a full training step from identical weights, train-vs-eval output) until one disagrees.
 - **Lesson for the report:** cross-hardware checks aren't just about speed; they caught real bugs that would have biased the architecture comparison against the recurrent models.
 
@@ -169,8 +169,8 @@ PyTorch's MPS backend (version 2.3) silently computed wrong results in three pla
 - **What:** during training, randomly zero a fraction (20%) of the values passed between stacked layers. At test time nothing is dropped.
 - **Why here:** with about 4 hours of data from one person, a 5M-parameter model can memorize the training sessions. Dropout forces it not to rely on any single unit, which reduces overfitting.
 - **Where:** `dropout: 0.2` in the configs (applied between the 3 recurrent layers).
-- **Evidence it matters here:** the Mac LSTM that silently trained without it (MPS bug) reached 59.9% val CER at 40 epochs vs 19.4% with it. A GCP run with dropout explicitly off (`rnn/gcp_lstm_nodropout_40ep`) measures this directly.
-- **Surprise worth explaining:** without dropout the model also fit the *training* data worse (train loss 1.8 vs 0.6) and left the blank plateau later (epoch 24 vs 10). Dropout's noise seems to help it escape the "predict blank everywhere" solution, not just reduce overfitting.
+- **How much it matters here (measured):** on GCP, the 40-epoch BiLSTM gets 19.38 val CER with dropout 0.2 and **20.65 without** (`rnn/gcp_lstm_nodropout_40ep`): a small help (1.3 points, a tie by our 2-point rule).
+- **Correction (Dec 2):** we first used the Mac's broken LSTM (59.9) as evidence that dropout matters a lot, and that its noise helps escape the blank plateau. The control disproves that: the Mac runs failed because of corrupted training computations (MPS bug 3 above), not because dropout was missing.
 
 ---
 

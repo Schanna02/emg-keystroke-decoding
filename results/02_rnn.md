@@ -98,6 +98,20 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
 - **Cause:** with `dropout=0.2`, the LSTM's train-mode output on CPU differs from eval-mode output by 31% (dropout working); **on MPS it differs by 0%.** PyTorch 2.3's MPS LSTM ignores inter-layer dropout. GRU on MPS applies it correctly.
 - **Fix (commit 812dd0c):** `RecurrentEncoder.layerwise_forward`. On MPS in training, run the layers one at a time with the fused module's own weights and apply dropout between them; checkpoints unchanged. Tests: layer-wise = fused without dropout; dropout applied on CPU and on MPS like CPU; state-dict keys unchanged. Suite 76/76.
 - **Affected:** Mac LSTM Runs 1–3 and F0. Not affected: TDS (no dropout), anything on GCP.
+- **Correction (Dec 2): the bug is worse than "dropout ignored".** The dropout-off control on GCP (`rnn/gcp_lstm_nodropout_40ep`, below) got 20.65, only 1.3 worse than with dropout, so missing dropout can't explain the Mac's 59.9. Re-test (3-layer BiLSTM, hidden 128, dropout 0.2, T = 200, batch 32, PyTorch 2.3):
+  - with **gradients off** (how the first check above was run), MPS train mode = the correct no-dropout output (dropout just skipped);
+  - with **gradients on** (every real training step), MPS output is **390% off** the correct no-dropout output, **4.3× its norm**, and identical on every call (no randomness). CPU with dropout: 20% off, norm ratio ~1, random. (2 layers, p = 0.5: 51% off.)
+  - So the Mac LSTM trained on corrupted activations and gradients. GRU on MPS behaves normally (random, norm ratio 1.05).
+  - **The fix is unaffected:** with `layerwise_forward`, the encoder on MPS is 19.6% off the no-dropout output with norm ratio 1.02 (CPU: 19.7%), random per call; and the fixed Mac LSTM (Run 4, 20.23) matches GCP (19.38).
+  - Lesson: our original diagnosis tested the symptom under the wrong condition (no_grad); the control run caught it.
+
+### Run G5: BiLSTM without dropout (control), lr 1e-3, 40 epochs, GCP        (2026-12-01, queue 3 on emg-alt2; fetched Dec 2)
+- Change from Run G1: `module.encoder.dropout=0.0`
+- Hardware: GCP L4    Commit: a69376e (clean)    Log dir: logs/rnn/gcp_lstm_nodropout_40ep (copied to `logs/fetched/emg-alt2/` from the stopped VM's disk)
+- Command: scripts/run_experiment.sh rnn/gcp_lstm_nodropout_40ep model=lstm trainer.max_epochs=40 module.encoder.dropout=0.0
+- Epochs: 40 (best: epoch 39)    Train time: 32 min
+- val/CER: **20.65**    test/CER: 21.46 full, 21.27 chunked
+- Takeaway: dropout helps the BiLSTM by 1.3 points (G1 19.38), a tie by the 2-point rule. It disproves "missing dropout" as the cause of the Mac's 59.9 (see the correction above).
 
 ### Run 4: BiLSTM, lr 1e-3, 40 epochs, Mac, WITH the dropout fix        (2026-12-01)
 - Change from Run 1: commit 812dd0c (MPS dropout fix); otherwise identical
@@ -135,5 +149,5 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
 | 1e-3 (G2) | see G2 | | |
 | 2e-3 | 25.68 | 27.25 | 24.47 |
 - 2e-3 is clearly too high. 5e-4 vs 1e-3 is compared against G2 by the 2-point rule; params and timing to be filled in when the logs are fetched.
-- The LSTM no-dropout control (`rnn/gcp_lstm_nodropout_40ep`) also finished (test SER 15.34); its val/CER is on emg-alt2's disk, to be fetched.
+- The LSTM no-dropout control is Run G5 (fetched Dec 2): 20.65.
 
