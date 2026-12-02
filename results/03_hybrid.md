@@ -105,6 +105,12 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the code 
   - **Ruling: the finals keep d = 2** (already running when this came in). Restarting a 7.8 h final for a 0.3-point tie isn't worth it. Cost if wrong: ~0.3 points.
   - Full run details (params, train time) to be filled in when emg-alt's logs are fetched.
 
+### Run HF-GCP: hybrid GRU final, downsample 2, lr 1e-3, 150 epochs, GCP        (2026-12-01)
+- Hardware: GCP NVIDIA L4 (emg-alt2, queue 3, started 11:53 from epoch 0)    Log dir: logs/hybrid/gcp_hgru_ds2_final_150ep (on emg-alt2's disk)
+- Command: scripts/run_experiment.sh hybrid/gcp_hgru_ds2_final_150ep model=hybrid_gru trainer.max_epochs=150 module.encoder.downsample=2
+- val/CER: **13.20**    test/CER: full session **14.33**, chunked 14.26
+- Takeaway: best finished model so far (LSTM F1: 14.33 val / 15.24 test). Full and chunked test agree within 0.1, more evidence that the chunked test is fair to bidirectional RNNs at stride 250. Params, train time and commit to be filled in when the logs are fetched off the stopped VM.
+
 ### Speed of the hybrid on the Apple GPU (Dec 1)
 Measured training-step time on MPS (batch 32, 4 s windows, compute only):
 

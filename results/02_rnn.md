@@ -127,3 +127,13 @@ Run order note: LSTM vs GRU (step 1) is done on GCP so both cells run on the sam
 ## Ideas not tried
 
 ## Final configuration
+
+### Runs G3–G4: GRU learning-rate check, 40 epochs, GCP        (2026-12-01, queue 3 on emg-alt2)
+| lr | val/CER | test/CER full | test/CER chunked |
+|---|---|---|---|
+| 5e-4 | 16.24 | 16.45 | 16.47 |
+| 1e-3 (G2) | see G2 | | |
+| 2e-3 | 25.68 | 27.25 | 24.47 |
+- 2e-3 is clearly too high. 5e-4 vs 1e-3 is compared against G2 by the 2-point rule; params and timing to be filled in when the logs are fetched.
+- The LSTM no-dropout control (`rnn/gcp_lstm_nodropout_40ep`) also finished (test SER 15.34); its val/CER is on emg-alt2's disk, to be fetched.
+
