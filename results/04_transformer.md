@@ -94,6 +94,13 @@ All three 40-epoch screens run on the Mac (M4 Pro, MPS), sharing the GPU with th
 - val/CER: **12.78**    test/CER: chunked **13.14** (no full-session test: attention over 19 min doesn't fit)
 - Takeaway: **best model of the project on the Mac**, 1.35 val / 1.9 test better than the hybrid GRU (14.13 / 15.02 chunked) — just under the 2-point bar, so "best, but not decisively" until the GCP seeds. Only ~0.3 better than its own 40-epoch screen (13.07): the Conformer learns fast and gains little from longer training.
 
+### Run TF-GCP: conv + Conformer final, lr 1e-3, 150 epochs, GCP        (2026-12-01)
+- Hardware: GCP L4 (emg-alt3, queue 4)    Commit: dec0783 (clean)    Log dir: logs/transformer/gcp_conformer_final_150ep (on emg-alt3)
+- Command: scripts/run_experiment.sh transformer/gcp_conformer_final_150ep model=conformer trainer.max_epochs=150
+- Epochs: 150 (best: epoch 123)    Train time: 1.8 h
+- val/CER: **12.07**    test/CER: chunked **13.49**
+- Takeaway: best GCP model too (hybrid GCP final 13.20 / 14.33). Mac and GCP agree within 0.7 val / 0.35 test.
+
 ## Ideas not tried
 - Relative positional encoding (Conformer papers use it; torchaudio's Conformer has none, so we add sinusoidal positions).
 - Padding masks; longer warmup for A if it is slow to start.
