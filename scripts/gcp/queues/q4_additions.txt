@@ -1,0 +1,13 @@
+# Appended live to queue 4 on emg-alt3 (Dec 1, ~21:10) with add_to_queue.sh,
+# after the Conformer GCP final. Samir: "keep it busy with other testing".
+# (b) augmentation ablation on the best model (Conformer, 40 epochs, lr 1e-3).
+# "All on" = Mac screen T2 (13.07); GCP 1e-3 baseline added so (b) is all on one machine.
+aug/gcp_conformer_all_on_40ep model=conformer trainer.max_epochs=40
+aug/gcp_conformer_no_rotation_40ep model=conformer trainer.max_epochs=40 transforms.train=[${to_tensor},${temporal_jitter},${logspec},${specaug}]
+aug/gcp_conformer_no_jitter_40ep model=conformer trainer.max_epochs=40 transforms.train=[${to_tensor},${band_rotation},${logspec},${specaug}]
+aug/gcp_conformer_no_specaug_40ep model=conformer trainer.max_epochs=40 transforms.train=[${to_tensor},${band_rotation},${temporal_jitter},${logspec}]
+aug/gcp_conformer_all_off_40ep model=conformer trainer.max_epochs=40 transforms.train=[${to_tensor},${logspec}]
+# (d) data efficiency for the Conformer: equal optimizer steps (4800), as in TDS attempt 2.
+transformer/d2_train4_4800steps model=conformer user=single_user_train4 trainer.max_epochs=160 lr_scheduler.scheduler.warmup_epochs=40
+transformer/d2_train8_4800steps model=conformer user=single_user_train8 trainer.max_epochs=80 lr_scheduler.scheduler.warmup_epochs=20
+transformer/d2_train12_4800steps model=conformer user=single_user_train12 trainer.max_epochs=53 lr_scheduler.scheduler.warmup_epochs=13
