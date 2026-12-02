@@ -426,3 +426,4 @@ Nothing is open.
 - 2026-12-02 ~03:37: **Mac (d) hybrid curve done:** 4/8/12 sessions → val 24.30 / 19.05 / 16.57 (16 = H3, 15.11). Better than TDS at every size, by the most at the smallest size.
 - 2026-12-02 ~03:40: **gcloud login expired again** (re-auth needed every ~16 h for this account). Queue 5 is unaffected (runs on the VM, stops itself by ~11:26), but it can't be checked or fetched until Samir runs `gcloud auth login`.
 
+- 2026-12-02 ~03:50: **Mac (idle) runs a (b) follow-up:** Conformer 150 epochs with **all augmentation off** (`aug/mac_conformer_all_off_150ep`), to compare with the Mac final (all on, 12.78). The 40-epoch ablation may be too short for overfitting to show; this tests that directly. Cost if not useful: ~3 h of otherwise idle Mac time.
