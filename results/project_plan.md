@@ -427,3 +427,4 @@ Nothing is open.
 - 2026-12-02 ~03:40: **gcloud login expired again** (re-auth needed every ~16 h for this account). Queue 5 is unaffected (runs on the VM, stops itself by ~11:26), but it can't be checked or fetched until Samir runs `gcloud auth login`.
 
 - 2026-12-02 ~03:50: **Mac (idle) runs a (b) follow-up:** Conformer 150 epochs with **all augmentation off** (`aug/mac_conformer_all_off_150ep`), to compare with the Mac final (all on, 12.78). The 40-epoch ablation may be too short for overfitting to show; this tests that directly. Cost if not useful: ~3 h of otherwise idle Mac time.
+- 2026-12-02 ~05:25: **(b) 150-epoch follow-up:** Conformer with all augmentation off: val 13.85, test 15.67 (chunked), vs all on 12.78 / 13.14. Augmentation helps test by 2.5 points at 150 epochs; the 40-epoch ablation understated it. Mac idle until the next decision.
