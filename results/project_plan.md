@@ -414,4 +414,6 @@ Nothing is open.
 - 2026-12-01 ~15:45: Samir asked about a software update. Nothing was installed; only Command Line Tools 27.2 is pending. Asked him not to restart until the hybrid final is recorded and pushed (~7:45 PM).
 - 2026-12-01 ~18:04: **GCP queue 4 launched** (Conformer lr 5e-4 / 2e-3 at 40 ep, then its 150-ep GCP final) after Samir asked why GCP was off (queue 3 had finished and the VM powers itself off). Every zone was out of L4s; the retry loop keeps trying every 10 min.
 - 2026-12-01 ~18:30: **Day 3 done.** Mac hybrid GRU final (d = 2): val **14.13**, test **15.11** full / **15.02** chunked, best epoch 93, 8.8 h. A tie with the Mac LSTM (14.33 / 15.24) by the 2-point rule; GCP copy 13.20 / 14.33. Hybrid row of `comparison_mac.md` filled. Suite 110/110; branch merged into main (fast-forward) and pushed.
+- 2026-12-01 ~19:22: **GCP queue 4 running** on fresh VM emg-alt3 (us-central1-b) after ~70 min of no L4s.
+- 2026-12-01 ~20:50: **Conformer keeps lr 1e-3** (GCP 40 ep: 5e-4 → 14.11, 2e-3 → 14.33; Mac 1e-3 → 13.07). GCP Conformer final started 20:23. Mac Conformer final at epoch 98/150 (best val 13.42 so far). Plain Transformer A at epoch 28/40 (best 29.51), crawling while it shares the GPU.
 

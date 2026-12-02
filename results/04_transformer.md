@@ -73,6 +73,15 @@ All three 40-epoch screens run on the Mac (M4 Pro, MPS), sharing the GPU with th
 - **Ruling: the Mac 150-epoch final starts now at the default lr 1e-3, before the lr check.** The lr check (5e-4 / 2e-3) is queued on GCP, but GCP has had no L4s since 18:04, and the Mac GPU is free now that the hybrid final is done. Every other architecture kept lr 1e-3 after its check (TDS, GRU, hybrid). Cost if wrong: if an lr check wins by ≥ 2 points, the Mac final is re-run at that lr (~2–3 h).
 - Mac final: `transformer/mac_conformer_final_150ep` (started ~18:45, shares the GPU with A until A finishes). GCP final: `transformer/gcp_conformer_final_150ep` in queue 4.
 
+### Runs T4–T5: Conformer learning-rate check, 40 epochs, GCP        (2026-12-01, queue 4 on emg-alt3)
+| lr | val/CER | test/CER chunked | Where |
+|---|---|---|---|
+| 5e-4 | 14.11 | 14.44 | GCP L4 |
+| 1e-3 (T2) | 13.07 | 14.50 | Mac |
+| 2e-3 | 14.33 | 14.74 | GCP L4 |
+- **lr 1e-3 stays.** Neither alternative beats it (both are about 1 point worse on val, a tie by the 2-point rule, and the default wins ties). So the ruling to start the Mac final at 1e-3 before the check holds; no re-run needed. Caveat: 1e-3 was measured on the Mac, the others on GCP (Mac–GCP noise has been ~1 point).
+- GCP final `transformer/gcp_conformer_final_150ep` started 20:23 at lr 1e-3.
+
 ## Ideas not tried
 - Relative positional encoding (Conformer papers use it; torchaudio's Conformer has none, so we add sinusoidal positions).
 - Padding masks; longer warmup for A if it is slow to start.
