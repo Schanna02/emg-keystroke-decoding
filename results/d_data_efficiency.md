@@ -43,3 +43,21 @@ Same model and lr (1e-3) as Run G1; epochs scaled so every run gets ~4,800 gradi
   - **Overfitting shows at small data:** the 4-session best epoch was 117 of 160, so later epochs stopped helping; with more data the best epoch is at the end.
   - Caveat: one seed per point and one model (TDS); 16 sessions comes from Run G1 at commit f743930 (same TDS code path on CUDA).
 - **Possible extension:** the same curve for the best model (hybrid GRU) to see if a recurrent model needs more or less data.
+
+## Attempt 2, hybrid GRU (d = 2), equal training steps (~4,800), Mac (Dec 1–2, overnight)
+
+Same recipe as the TDS curve; model = the hybrid GRU final configuration (`model=hybrid_gru module.encoder.downsample=2`, lr 1e-3). Ruling: the hybrid stands in for "best RNN-type model" (see project_plan.md change log, Dec 1 ~21:05).
+
+| Train sessions | Train minutes (≈) | Epochs (warmup) | val/CER | test/CER full (not used) | test/CER chunked | Best epoch | Train time | Commit |
+|---|---|---|---|---|---|---|---|---|
+| 4 | ~64 | 160 (40) | **24.30** | 24.88 | 24.64 | 130 | 110 min | c016f5b |
+| 8 | ~128 | 80 (20) | **19.05** | 19.08 | 19.36 | 74 | 103 min | cad4117 |
+| 12 | ~192 | 53 (13) | **16.57** | 16.14 | 16.01 | 52 | 103 min | 1e11a84 |
+| 16 (Run H3, GCP) | ~256 | 40 (10) | **15.11** | 16.17 | — | 39 | 31 min (GCP) | afa2d81 |
+
+- Commands: `scripts/run_experiment.sh hybrid/d2_train{4,8,12}_4800steps model=hybrid_gru module.encoder.downsample=2 user=single_user_train{4,8,12} trainer.max_epochs={160,80,53} lr_scheduler.scheduler.warmup_epochs={40,20,13}`; log dirs `logs/hybrid/d2_train*_4800steps`. All commits clean (each run's own per-commit worktree).
+- **First read:**
+  - Same shape as TDS: big gain 4 → 8 (5.3 points), then 2.5, then 1.5. Diminishing returns again (H5).
+  - **The hybrid is better than TDS at every data size** (24.30 vs 30.93 at 4 sessions; 16.57 vs 22.60 at 12), and the gap is largest at the smallest size (6.6 points at 4 sessions, ~6 at 12). The recurrent model makes better use of little data rather than needing more of it.
+  - Caveat: the 16-session point is from GCP (Mac–GCP noise ~1 point); one seed per point.
+
