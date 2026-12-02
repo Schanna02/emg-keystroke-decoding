@@ -1,0 +1,8 @@
+# Queue 6 (Dec 2): the rest of the GCP comparison table (3 seeds x 150 epochs per architecture).
+# RNN row on GCP = BiGRU (G2 16.77 beat BiLSTM G1 19.38 on GCP by 2.6; lr 1e-3 kept after G3-G4).
+# Conformer and hybrid seeds 1501-1503 are done (queues 4-5); TDS seed 1501 is tds/gcp_final_150ep_s1501.
+rnn/gcp_gru_final_150ep_s1501 model=gru trainer.max_epochs=150 seed=1501
+tds/gcp_final_150ep_s1502 model=tds trainer.max_epochs=150 seed=1502
+rnn/gcp_gru_final_150ep_s1502 model=gru trainer.max_epochs=150 seed=1502
+tds/gcp_final_150ep_s1503 model=tds trainer.max_epochs=150 seed=1503
+rnn/gcp_gru_final_150ep_s1503 model=gru trainer.max_epochs=150 seed=1503
