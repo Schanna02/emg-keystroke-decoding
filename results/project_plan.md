@@ -457,3 +457,4 @@ Nothing is open.
 - 2026-12-03 ~01:40: Mac hybrid seed 1503 done (val 13.80, test 14.46 full / 14.52 chunked, 6.3 h). **Mac 3-seed means: hybrid 13.82 ± 0.30, Conformer 12.16 ± 0.65 val**, both matching GCP (13.53, 12.21); every Mac Conformer seed beats every Mac hybrid seed. Report caption and methods updated. The Mac is now idle; nothing required is left for it.
 - 2026-12-03 ~02:20: GCP all-off s1501: val 13.45, test 15.69 (Mac all-off 13.85 / 15.67). Same pattern as on the Mac: removing only jitter hurts val more than removing everything (14.69 vs 13.45), while on test both are ~2 points worse than all on.
 - 2026-12-03 ~04:10: GCP no-jitter s1502: val 14.42, test 15.73.
+- 2026-12-03 ~05:40: GCP all-off s1502: val 13.03, test 15.65. Note the run finished 1.5 h after the previous one: the Conformer runs on emg-alt5 take ~1.5 h each, so queue 7 should end ~08:40.

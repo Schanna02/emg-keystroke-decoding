@@ -43,7 +43,7 @@ Same configs as the Mac follow-ups, run on GCP (emg-alt5, L4) with seeds 1501–
 | all on | 1501–1503 | GCP Conformer finals | 12.21 ± 0.16 | 13.90 ± 0.55 | | |
 | no temporal jitter | 1501 | `aug/gcp_conformer_no_jitter_150ep_s1501` | 14.69 | 16.21 | 124 | 094766d |
 | no temporal jitter | 1502 | `aug/gcp_conformer_no_jitter_150ep_s1502` | 14.42 | 15.73 | 131 | 094766d |
-| no temporal jitter | 1503 | `aug/gcp_conformer_no_jitter_150ep_s1503` | queued | | | |
+| no temporal jitter | 1503 | `aug/gcp_conformer_no_jitter_150ep_s1503` | running (from 05:35) | | | |
 | all off | 1501 | `aug/gcp_conformer_all_off_150ep_s1501` | 13.45 | 15.69 | 141 | 094766d |
-| all off | 1502 | `aug/gcp_conformer_all_off_150ep_s1502` | running (from 04:04) | | | |
+| all off | 1502 | `aug/gcp_conformer_all_off_150ep_s1502` | 13.03 | 15.65 | 136 | 094766d |
 | all off | 1503 | `aug/gcp_conformer_all_off_150ep_s1503` | queued | | | |
