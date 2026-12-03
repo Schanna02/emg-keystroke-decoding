@@ -45,7 +45,7 @@ def save(fig, name):
 # test the Conformer can run); TDS chunked = full exactly, so its full value is used.
 GCP = {
     "TDS": {"val": [19.36, 19.32, 18.61], "test": [21.22, 21.29, 21.79]},
-    "RNN": {"val": [14.24, 15.11], "test": [14.48, 15.39]},  # BiGRU: seed 1503 pending (queue 6)
+    "RNN": {"val": [14.24, 15.11, 14.98], "test": [14.48, 15.39, 14.11]},
     "Hybrid": {"val": [13.20, 13.82, 13.58], "test": [14.26, 14.65, 15.15]},
     "Conformer": {"val": [12.07, 12.18, 12.38], "test": [13.49, 14.52, 13.70]},
 }
