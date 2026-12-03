@@ -95,4 +95,4 @@ Results are val CER (used for every decision) unless marked test.
 - Final review (110 tests pass) and merge to main. The last VM shut itself off at 09:11.
 - I read the report and approved it. I confirmed every comparison used only subject #89335547 (checked in all 83 saved run configs).
 - Plans updated with how each one turned out; this daily log written.
-- Cloud cleanup: the logs from `emg-alt4` (the last VM whose files weren't copied) are being copied to the Mac, then all old VMs are deleted. Total cloud spend ~$47 of the $250 ceiling.
+- Cloud cleanup: copied every VM disk's logs and trained weights to the Mac (checksums verified), then deleted all 7 VMs and their disks. Nothing is left on GCP. Total cloud spend ~$47 of the $250 ceiling, all from the free-trial credit.

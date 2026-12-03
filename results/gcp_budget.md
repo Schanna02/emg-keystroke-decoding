@@ -71,3 +71,5 @@
   2. Attach it **read-only** to a tiny e2-small VM; mount it and copy `logs/` (no checkpoints).
   3. Delete the tiny VM and reattach the disk as boot.
 - **Better for next time:** have the queue copy each finished run's results somewhere that doesn't need the VM (e.g., a Cloud Storage bucket) before powering off.
+
+**Dec 3, ~16:00: all VMs and disks deleted** after their logs and checkpoints were copied to the Mac (`logs/fetched/`, checksums verified). The account has no compute resources left; final spend ~$47 of the $250 ceiling, all from the free-trial credit.
