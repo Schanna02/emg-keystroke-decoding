@@ -1,12 +1,12 @@
 # Day 4 design: Transformer family + chunked testing for every model
 
-Agreed with Samir on Dec 1 (conversation). The spec this extends is [project_plan.md](../project_plan.md) (H3, section 5 "Transformer" knobs, C9, section 11 "Transformer test chunks").
+Agreed on Dec 1 (my conversation with Claude). The spec this extends is [project_plan.md](../project_plan.md) (H3, section 5 "Transformer" knobs, C9, section 11 "Transformer test chunks").
 
 ## Intent
 
-Add the fourth architecture (attention) and find out **what attention needs to work on this little data**. Samir's goals: lowest achievable CER, "make sure we tried out everything", and every concept explainable to the professor.
+Add the fourth architecture (attention) and find out **what attention needs to work on this little data**. My goals: lowest achievable CER, try every reasonable variant, and be able to explain every concept to the professor.
 
-## Decided with Samir
+## What I decided
 
 1. **Try all three Transformer variants**, as a ladder where each step adds one thing:
 
@@ -16,14 +16,14 @@ Add the fourth architecture (attention) and find out **what attention needs to w
    | **B. Conv + Transformer** | front end → 2 TDS blocks → 2× time downsample → attention layers | What does a local conv front end add? B vs the hybrid = attention vs recurrence with everything else equal |
    | **C. Conv + Conformer** | same as B but Conformer layers (conv inside each block) | What does convolution *inside* each attention layer add? |
 
-2. **Only the winner gets the 150-epoch finals** (Mac + GCP). A, B, C are screened at 40 epochs; "why would we do the others also" (Samir). Same as LSTM vs GRU.
+2. **Only the winner gets the 150-epoch finals** (Mac + GCP). A, B, C are screened at 40 epochs; I saw no reason to run the others for 150 epochs. Same as LSTM vs GRU.
 3. **Test every model both ways:** the existing full-session test (one pass over the 19-min session) *and* a new chunked test. Final checkpoints of TDS, LSTM and hybrid are re-tested chunked (no retraining). The Transformer can only be tested chunked.
 
 ## Approaches considered (for the variant choice)
 
 - One variant only (B recommended first) — cheaper, but leaves "did we try everything" open.
 - **All three as a ladder (chosen)** — ~1.5–2 h extra of 40-epoch runs, and a clearer story.
-- Full 150-epoch finals for all three — rejected by Samir: the screening runs already pick the winner.
+- Full 150-epoch finals for all three — I rejected this: the screening runs already pick the winner.
 
 ## Design (Claude's calls, correctable)
 

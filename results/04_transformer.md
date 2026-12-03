@@ -1,9 +1,9 @@
 # Architecture 4: Transformer family (attention)
 
-The design was agreed with Samir on Dec 1: [plans/2026-12-01-day4-transformer-design.md](plans/2026-12-01-day4-transformer-design.md); implementation plan in [plans/2026-12-01-day4-transformer.md](plans/2026-12-01-day4-transformer.md). Hypothesis H3 ([project_plan.md](project_plan.md)): the Transformer doesn't beat the others on this amount of data.
+I agreed the design on Dec 1: [plans/2026-12-01-day4-transformer-design.md](plans/2026-12-01-day4-transformer-design.md); implementation plan in [plans/2026-12-01-day4-transformer.md](plans/2026-12-01-day4-transformer.md). Hypothesis H3 ([project_plan.md](project_plan.md)): the Transformer doesn't beat the others on this amount of data.
 
 - **Selection** uses `val/CER` only; **≥ 2.0 points** is a real difference.
-- **Screening:** all three variants at 40 epochs; **only the winner gets the 150-epoch finals** (Samir: "why would we do the others also").
+- **Screening:** all three variants at 40 epochs; **only the winner gets the 150-epoch finals** (my call: once the screens pick a winner, 150-epoch runs on the others add nothing).
 
 ## Design: a ladder where each step adds one thing
 

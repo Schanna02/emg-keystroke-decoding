@@ -1,5 +1,5 @@
 # Appended live to queue 4 on emg-alt3 (Dec 1, ~21:10) with add_to_queue.sh,
-# after the Conformer GCP final. Samir: "keep it busy with other testing".
+# after the Conformer GCP final. I asked for GCP to be kept busy with more testing.
 # (b) augmentation ablation on the best model (Conformer, 40 epochs, lr 1e-3).
 # "All on" = Mac screen T2 (13.07); GCP 1e-3 baseline added so (b) is all on one machine.
 aug/gcp_conformer_all_on_40ep model=conformer trainer.max_epochs=40

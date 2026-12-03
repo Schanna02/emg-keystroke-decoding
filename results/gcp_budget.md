@@ -1,6 +1,6 @@
 # GCP budget ledger
 
-**Ceiling: $250 of the $300 free-trial credit** (Samir, Nov 30: "use it until 250 ... make sure it doesn't take any of my money"). $50 of credit is a buffer that's never planned to be spent. The rules are in [project_plan.md](project_plan.md) section 7a.
+**Ceiling: $250 of the $300 free-trial credit** (my decision, Nov 30: use the trial credit up to $250, and make sure none of my own money is ever charged). $50 of credit is a buffer that's never planned to be spent. The rules are in [project_plan.md](project_plan.md) section 7a.
 
 **Before every launch:** add a row with the *estimated* cost and check that the running total stays ≤ $250. After the VM stops, replace the estimate with the actual hours and cost.
 
@@ -19,7 +19,7 @@
 | 2026-12-02 | queue 5 (`scripts/gcp/queues/q5_d_and_seeds.txt`) on **emg-alt4** (fresh g2-standard-8 L4, **europe-west4-b**, created 01:18, queue launched 01:26; hard stop ~11:26; europe ~10% pricier): (d) Conformer × 3 + Conformer and hybrid seeds 1502/1503 (150 ep) | est. ~9 (hard stop 10) | ~$0.85 | **est. ~$7.70** (max ~$8.50) | est. ~$27 | Overnight, unattended; powers off when done |
 | 2026-12-02 | queue 6 (`scripts/gcp/queues/q6_remaining_seeds.txt`) on emg-alt4 after queue 5 stops (~10:40), or a fresh VM: GRU seeds 1501–1503 + TDS seeds 1502–1503 (150 ep) | est. ~9 (hard stop 10) | ~$0.95 (europe) | **est. ~$8.50** (max ~$9.50) | est. ~$37 | Completes the GCP 3-seed table |
 | 2026-12-02 | queue 7 (`scripts/gcp/queues/q7_aug_seeds.txt`) on emg-alt4 after queue 6 stops (~22:20), or a fresh VM: any queue 6 leftovers + (b) Conformer no-jitter / all-off at 150 ep × seeds 1501–1503 | est. ~11.5 (hard stop 12) | ~$0.95 | **est. ~$11** (max ~$11.40) | est. ~$48 | (b) error bars |
-| from 2026-11-30 | stopped VMs' boot disks: emg-bench (europe-west4-c), emg-worker (us-central1-b), emg-alt (us-central1-a, has queue 2 logs and checkpoints), emg-alt2 (us-central1-c, has queue 3 logs), emg-alt3 (us-central1-b, has queue 4 logs) | n/a | ~$0.33/day each | accrues | | Kept for data, venv and results; delete when GCP work ends (ask Samir first) |
+| from 2026-11-30 | stopped VMs' boot disks: emg-bench (europe-west4-c), emg-worker (us-central1-b), emg-alt (us-central1-a, has queue 2 logs and checkpoints), emg-alt2 (us-central1-c, has queue 3 logs), emg-alt3 (us-central1-b, has queue 4 logs) | n/a | ~$0.33/day each | accrues | | Kept for data, venv and results; delete when GCP work ends (I approve deletions first) |
 
 ## Notes
 
@@ -28,7 +28,7 @@
 - **Budget alerts:** "emg2qwerty cap 250", $250/year on this project, alerts at 20/50/80/90/100%. **Credits are excluded**, so alerts track real usage even while the trial credit pays. Alerts only notify; the VM run-time limits are what actually stop spending.
 - **GPU quota (Nov 30):**
   - L4 per region in us-central1: 1.
-  - **GPUS_ALL_REGIONS: 1.** Requested with contact schanna@g.ucla.edu (Samir approved) and approved immediately (preference `gpus-all-regions-1`).
+  - **GPUS_ALL_REGIONS: 1.** Requested with contact schanna@g.ucla.edu (I approved) and approved immediately (preference `gpus-all-regions-1`).
 - **Prices:**
   - not confirmed in the console yet;
   - estimate for g2-standard-4: about $0.71/hr on-demand in us-central1, likely about 10% more in europe-west4.

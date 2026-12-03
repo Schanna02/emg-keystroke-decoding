@@ -97,7 +97,7 @@
 - [ ] Measure Mac s/step for A, B, C (`mps_speed.py`).
 - [ ] Queue B and C at 40 epochs on GCP (after the current queue); A at 40 epochs on the Mac after the hybrid final (or on GCP if the Mac is busy longer).
 - [ ] Create `results/04_transformer.md` (design table, run order, entries). Add the test-both-ways columns to `comparison_mac.md` and `comparison_gcp.md`. Add concepts entries: self-attention, positional encoding, pre-LN, Conformer, chunked inference. Add a change-log entry to `project_plan.md`.
-- [ ] Push the branch (Samir: push at the end of each day).
+- [ ] Push the branch (my rule: push at the end of each day).
 
 ## Ruling (Dec 1, during Task 4): chunk stride 250, not 500
 - Re-testing the LSTM final chunked with window 625 / stride 500 gave test CER 23.00 vs 15.24 full-session (insertions 11.6 vs 2.6). Sweep on the same checkpoint: 1250/1000 → 15.39, 2500/2000 → 15.13, 625/375 → 15.52, **625/250 → 15.19**.

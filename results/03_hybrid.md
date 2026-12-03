@@ -1,6 +1,6 @@
 # Architecture 3: CNN + RNN hybrid
 
-The plan and decision rules are in [project_plan.md](project_plan.md); the code was prepared Nov 30, ahead of day 3, at Samir's request.
+The plan and decision rules are in [project_plan.md](project_plan.md); the code was prepared Nov 30, ahead of day 3, at my request.
 
 - **Selection** uses `val/CER` only.
 - **Gaps:** ≥ 2.0 points is a real difference; anything smaller is a tie.

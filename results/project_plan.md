@@ -24,9 +24,9 @@ We're completing the course's required **architecture comparison (a)** plus two 
 **Goals**
 - Train, tune and compare 4 architectures: TDS (baseline), LSTM or GRU (required recurrent), CNN+RNN hybrid, Transformer.
 - Run (d) on TDS, the best RNN-type model, and the Transformer.
-- Run (b) on the best model. Required by Samir's decision on Nov 30; no longer optional.
+- Run (b) on the best model. I decided on Nov 30 that it's required, not optional.
 - Save every run in `results/` so the report can be written from it.
-- Samir can explain every concept used in the code (`results/concepts.md`).
+- I can explain every concept used in the code (`results/concepts.md`).
 
 **Non-goals**
 - Using other subjects or the full 108-user dataset.
@@ -47,7 +47,7 @@ We're completing the course's required **architecture comparison (a)** plus two 
 - **Compute:** Apple M4 Pro (20-core GPU, 24 GB RAM). It runs one training job at a time.
   - Measured on baseline TDS: about 1.7 train batches/s, 120 batches/epoch, so about 1.5 min/epoch. **40 epochs takes about 1 hour; 150 epochs about 3.75 hours** (run overnight).
   - CTC loss has no Apple GPU version and falls back to the CPU. Every run needs `PYTORCH_ENABLE_MPS_FALLBACK=1`.
-- **GCP:** **$50 of credits, hard ceiling $45** (Samir: "I don't want to spend more"). See section 7a for the budget and guardrails.
+- **GCP:** **$250 ceiling on the $300 free-trial credit.** I want to use the credit fully, but none of my own money can be spent, so $50 of the credit stays as an untouched buffer. (Started Nov 30 as a $45 ceiling on a $50 course credit; raised the same day when the coupon couldn't be found and the trial was used instead.) See section 7a for the budget and guardrails, and `gcp_budget.md` for the ledger.
 - **Data:** 16 train sessions (about 256 min), 1 val session (14.2 min), 1 test session (18.8 min), all in `data/` (gitignored).
 - **Val and test are evaluated differently** (`emg2qwerty/lightning.py`):
   - val uses 4-second windows with padding, like training;
@@ -71,9 +71,9 @@ We're completing the course's required **architecture comparison (a)** plus two 
 | 6 | Sat Dec 6 | Write-up: figures, tables, draft |
 | 7 | Sun Dec 7 | Finish the write-up, buffer for reruns, submit before 11:59 PM PST |
 
-**Working mode:** while Claude builds, trains and records one architecture in the background, Samir plans the next one with Claude. Long runs go overnight where possible.
+**Working mode:** while Claude builds, trains and records one architecture in the background, I plan the next one with Claude. Long runs go overnight where possible.
 
-**Parallelism:** Samir has the time; the limit is the laptop, which runs **one training job at a time** (two concurrent jobs would share the same GPU and each run at about half speed). So:
+**Parallelism:** I have the time; the limit is the laptop, which runs **one training job at a time** (two concurrent jobs would share the same GPU and each run at about half speed). So:
 - The **Mac** runs the day's architecture work (sequential tuning).
 - **GCP** takes anything that can run in parallel once it's set up (day 2):
   - (d) TDS subsets from day 2;
@@ -211,7 +211,9 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 - **Training time** is compared only within one machine, never across.
 - **GCP setup** is started on day 1–2, not day 5.
 
-## 7a. GCP budget: $50 credit, hard ceiling $45
+## 7a. GCP budget: $300 trial credit, hard ceiling $250
+
+> **Updated Nov 30:** this section was written for the original $50 credit / $45 ceiling. The ceiling is now **$250** of the $300 free trial (see section 2 and the change log). The guardrails below still apply with $250 in place of $45; the live numbers are in `gcp_budget.md`.
 
 **Prices (Nov 30, us-central1, `g2-standard-4` = 1× NVIDIA L4, 4 vCPU, 16 GB):** about **$0.71/hr on-demand** and about **$0.28/hr spot**, from Google's accelerator-optimized pricing table. The spot figure must be confirmed in the console during setup.
 
@@ -228,13 +230,13 @@ Each architecture file ends with a **"Final configuration"** block naming the ch
 
 **Guardrails** (all are required, not optional):
 
-1. **Budget alerts:** a billing budget of $45 with email alerts at 50%, 80% and 100%. Alerts only notify; they don't stop spending, so guardrails 2–4 do the actual limiting.
+1. **Budget alerts:** a billing budget of $250 (originally $45) with email alerts at 20%, 50%, 80%, 90% and 100%. Alerts only notify; they don't stop spending, so guardrails 2–4 do the actual limiting.
 2. **No VM can run forever:**
    - every VM is created with `--max-run-duration` (expected run length + 1 h) and `--instance-termination-action=STOP`;
    - every training job ends with the VM shutting itself down.
 3. **Spending ledger, `results/gcp_budget.md`:**
    - one line per VM session: date, machine, hours, cost, running total;
-   - before launching anything, add its estimated cost and check the total stays under $45.
+   - before launching anything, add its estimated cost and check the total stays under $250 (originally $45).
 4. **Recompute after the benchmark:** on day 2, measure real L4 epoch time, replace the estimate above, and confirm the plan fits before launching any final-comparison runs.
 5. **Clean up:** delete VMs and disks when done; no static IPs and no snapshots; the console's billing page must show $0/day afterwards.
 
@@ -256,9 +258,9 @@ Sources: [GCP accelerator-optimized pricing](https://cloud.google.com/products/c
   - why it should help here;
   - where it is used in the code.
 
-  Samir should be able to explain it in an oral check, which the course reserves the right to hold.
+  I need to be able to explain it in an oral check, which the course reserves the right to hold.
 - **Research:** Claude uses web search to find improvement methods, and cites sources in `concepts.md` or the run entry.
-- **Parallel work:** Claude trains and records in the background (workflow / background runs) while Samir and Claude plan the next architecture.
+- **Parallel work:** Claude trains and records in the background (workflow / background runs) while I plan the next architecture with Claude.
 - **Version control:** results files and code changes are committed to the private repo `Schanna02/emg2qwerty`. `data/` is never committed.
 
 ---
@@ -278,13 +280,13 @@ Sources: [GCP accelerator-optimized pricing](https://cloud.google.com/products/c
 | C9 | Chunked test inference for the Transformer | Makes full-session testing possible | Test conditions differ slightly from TDS/RNN, which must be stated in the report |
 | C10 | Roughly matched parameter counts | Wins reflect architecture, not size | Some architectures may perform better at sizes we don't try |
 | C11 | Directions (c), (e), (f) out of scope | Focus | Less breadth for creativity points, offset by doing two directions |
-| C12 | GCP capped at $45 of the $50 credit, on-demand by default | Never exceed the credit; simpler than spot (no preemptions) | If the L4 turns out slow, we fall back to spot, fewer seeds, or 40-epoch GCP finals (section 7a) |
+| C12 | GCP capped at $250 of the $300 trial credit (originally $45 of $50), on-demand by default | Never exceed the credit; simpler than spot (no preemptions) | If the L4 turns out slow, we fall back to spot, fewer seeds, or 40-epoch GCP finals (section 7a) |
 
 ---
 
 ## 10. Decision: how the model code is built
 
-**Decided Nov 30: option 2**, Claude's recommendation, accepted by Samir. The options considered:
+**Decided Nov 30: option 2.** Claude recommended it and I accepted. The options considered:
 
 1. **One Lightning module per architecture**, with its own config file in `config/model/`. Each is self-contained and easy to explain, but there is some duplicated training code.
 2. **One generic CTC module with interchangeable encoders.** The shared front end (spectrogram normalization + rotation-invariant MLP) and CTC head are written once, and the encoder is picked in the config (`tds | lstm | gru | hybrid | transformer`).
@@ -306,7 +308,7 @@ Nothing is open.
 | Item | Decision |
 |---|---|
 | kenlm decoder fix | Committed. The `emg2qwerty/decoder.py` kenlm import is optional; training uses greedy decoding. |
-| GCP machine | `g2-standard-4` (1× NVIDIA L4, 24 GB), us-central1, on-demand. Budget $50, hard ceiling $45, guardrails in section 7a. |
+| GCP machine | `g2-standard-4` (1× NVIDIA L4, 24 GB), us-central1, on-demand. Budget: $300 trial credit, hard ceiling $250 (originally $50 / $45), guardrails in section 7a. Changed to `g2-standard-8` after the CPU-count test (see `gcp_budget.md`). |
 | LSTM vs GRU | Decided on day 2 from data: both are tried in the short tuning runs, and the one with lower val CER is kept. The loser is recorded in `02_rnn.md`. |
 | RNN inside the hybrid | Whichever won on day 2, so the hybrid differs from the plain RNN only by its conv front end. |
 | (d) session subsets | Chosen by Claude before any (d) run: spread across recording dates, each subset contained in the next, listed in `d_data_efficiency.md`. |
@@ -330,8 +332,8 @@ Nothing is open.
 - 2026-11-30:
   - Code structure decided: generic module with swappable encoders (section 10).
   - (b) is no longer optional.
-  - Samir has time, so the constraint is laptop compute: parallel work moves to GCP from day 2, and the fallback order is updated.
-- 2026-11-30: Final runs move from 40 to 150 epochs (Samir's decision):
+  - I have time, so the constraint is laptop compute: parallel work moves to GCP from day 2, and the fallback order is updated.
+- 2026-11-30: Final runs move from 40 to 150 epochs (my decision):
   - overnight on the Mac, parallel on GCP;
   - tuning stays short;
   - (b) and (d) stay at 40 epochs (Claude's call) so each experiment is internally consistent and GCP credits are spent on the final comparison;
@@ -341,7 +343,7 @@ Nothing is open.
   - GCP machine set to L4.
   - LSTM/GRU, hybrid RNN, (d) subsets and Transformer chunking decided (section 11).
   - Plan approved.
-- 2026-11-30: GCP budget set to the $50 credit with a $45 hard ceiling (Samir).
+- 2026-11-30: I set the GCP budget to the $50 credit with a $45 hard ceiling (superseded later that day, see below).
   - Added section 7a: prices, estimate, guardrails, cut order.
   - Final seeds staggered from day 2 in case of a 1-GPU quota.
   - Added C12.
@@ -350,23 +352,23 @@ Nothing is open.
   - The budget excludes credits, so alerts fire on real usage.
 - 2026-11-30: Found that the Apple GPU (MPS) gives wrong results on the full-session test pass (test CER 457% vs 28.4% on CPU).
   - The test pass now runs on CPU for Mac runs (see `01_tds.md` Run 1b).
-- 2026-11-30: **GCP cap raised from $45 to $250** (Samir: use the $300 trial up to $250, never his own money).
+- 2026-11-30: **GCP cap raised from $45 to $250.** I decided to use the $300 trial up to $250, and never any of my own money.
   - Budget alerts at 20/50/80/90/100% of $250, credits excluded.
   - GPU quota approved (1).
   - L4 benchmark: about 43 s/epoch on g2-standard-4, no faster than the Mac, because the 4 vCPUs are the bottleneck.
-  - Details in `gcp_budget.md`. Next steps pending Samir's decision.
+  - Details in `gcp_budget.md`. Next steps waited on my decision.
 - 2026-11-30: GCP findings:
   - g2-standard-8 is the sweet spot (29 s/epoch; 150 epochs ≈ 1.3 h).
   - The 2-GPU quota request was denied.
   - **GPUs (L4 and T4) are often sold out in every zone tried.**
   - So the **Mac stays the primary machine** for everything on the critical path, including the Mac comparison table. GCP is an **opportunistic second worker**: queued runs (seeds, (b), (d), extra sweeps) start whenever capacity exists.
-  - Proposed to Samir: an automatic retry loop.
-- 2026-11-30: **GCP bonus worker set up** (Samir).
+  - Claude proposed an automatic retry loop, and I agreed.
+- 2026-11-30: **GCP bonus worker set up** (my decision).
   - `scripts/gcp/retry_queue.sh` retries every 15 min for up to 48 h: first the existing VM, then a fresh VM in other zones.
   - When it gets a GPU, it fetches the earlier test job's results (to confirm the auto-power-off flow) and starts queue 1: TDS learning rate 1e-3 / 2e-3 / 5e-4 at 40 epochs, plus (d) TDS on 4/8/12 sessions, all on GCP so they compare on one machine.
   - **(d) subsets:** `config/user/single_user_train{4,8,12}.yaml`, nested and spread over recording days; generated by `scripts/make_data_subsets.py` and checked by `emg2qwerty/tests/data_subsets_test.py`.
   - The Mac stays the main machine.
-- 2026-11-30: **LSTM (day 2) design decided** (Samir):
+- 2026-11-30: **LSTM (day 2) design decided** (my call):
   - bidirectional LSTM, size-matched to TDS (3 layers × 256 per direction);
   - LSTM vs GRU tried at 40 epochs;
   - gradient clipping 1.0, dropout 0.2;
@@ -375,7 +377,7 @@ Nothing is open.
 - 2026-11-30 (evening): **MPS BatchNorm bug found and fixed** (commit 282c5d4).
   - Found because GCP TDS (Run G1, val 21.95) beat the identical Mac run (Run 2, 27.94) by 6 points.
   - Apple GPU `BatchNorm2d` gave wrong weight/bias gradients; `MpsSafeBatchNorm2d` replaces it. TDS final rerun with the fix (`01_tds.md` Run F2).
-- 2026-11-30 (night): **Overnight plan agreed with Samir before he slept:** email when the TDS final finishes; then start Day 2 straight away; retry failed runs until they succeed; then the LSTM track (40 ep → lr check → 150-ep final). Emails go from his iCloud address to his Gmail at every step start and finish. Battery guard added after the Mac dropped to 7% (pause training on battery < 10%).
+- 2026-11-30 (night): **Overnight plan, agreed before I went to sleep:** email me when the TDS final finishes; then start Day 2 straight away; retry failed runs until they succeed; then the LSTM track (40 ep → lr check → 150-ep final). Update emails go from my iCloud address to my Gmail at every step start and finish. Battery guard added after the Mac dropped to 7% (pause training on battery < 10%).
 - 2026-12-01 01:07: **GCP got a GPU** after ~2 h of retries (every zone sold out from ~23:00). The retry loop created a fresh VM `emg-alt` in us-central1-a; queue 2 started 01:13 and ran every job with exit 0.
 - 2026-12-01 ~04:30: **Second Apple GPU bug: MPS LSTM ignores inter-layer dropout** (commit 812dd0c).
   - Symptom: Mac LSTM 40 ep val 59.9 vs GCP 19.4 for the identical run. The Mac's 150-ep LSTM (22.84) was worse than GCP's 40-ep one.
@@ -383,40 +385,40 @@ Nothing is open.
   - Fix: `RecurrentEncoder.layerwise_forward` runs one layer at a time on MPS during training and applies dropout itself, using the same weights (old checkpoints still load). Tests added; suite 76/76.
   - Confirmed: Mac LSTM 40 ep with the fix = 20.23 (GCP 19.38). Mac LSTM Runs 1–3 and F0 marked as affected; the 150-ep LSTM final rerun with the fix.
   - A dropout-off control (`rnn/gcp_lstm_nodropout_40ep`) queued on GCP to measure the effect of dropout directly.
-  - Emailed Samir the finding.
+  - Claude emailed me the finding.
 - 2026-12-01 ~05:00: **Decisions by the 2-point rule (val only):**
   - **GRU beats LSTM** on GCP (16.77 vs 19.38) → GRU is the recurrent winner and the hybrid uses a GRU. GRU lr checks queued on GCP (GRU is ~12× slower on the Apple GPU, so GRU work stays on GCP).
   - **TDS lr 2e-3 beats 1e-3 by 2.01** at 40 ep on GCP (19.94 vs 21.95) → a 150-ep TDS final at lr 2e-3 queued on the Mac. Borderline: F2 (lr 1e-3, 18.54) stays unless the new final beats it by 2.
   - **Mac comparison row for "LSTM / GRU" uses the LSTM** (the fixed 150-ep LSTM final); the GCP comparison uses the winner. Reason: a 150-epoch GRU on the Mac would take more than a day.
-- 2026-12-01 ~06:00: **Day 3 code written while runs finished** (Samir: "start with day 3 code right now since we're waiting"; commit afa2d81).
+- 2026-12-01 ~06:00: **Day 3 code written while runs finished** (I asked for the Day 3 code to start right away rather than wait for the runs; commit afa2d81).
   - `HybridEncoder(downsample=d)`: average-pool time by d between the conv blocks and the RNN, so the GRU runs on 1/d as many steps (faster; standard in speech models). No new parameters; d = 1 is unchanged.
   - `CTCModule.emission_lengths`: encoders can report `output_lengths()`, so CTC gets correct lengths with downsampling (the old code assumed no downsampling).
   - CTC feasibility checked over all 4,047 train/val windows: minimum slack 223 steps at d = 2, 149 at d = 3.
   - `config/model/hybrid_gru.yaml` (2 TDS blocks → 2 × 224 BiGRU, dropout 0.2, clip 1.0). Suite 85/85.
   - Code pushed to the GCP VM; the queue reordered so Day 3 runs go right after the GCP TDS final: hybrid-GRU lr 2e-3 / 5e-4, downsample 2 / 3 (40 ep each), then the GRU lr checks and the dropout control.
   - The GCP VM has a 10-hour hard stop (11:07 PST) that can't be changed while it runs; anything unfinished resumes from its checkpoint when it's restarted.
-- 2026-12-01 ~06:15: Samir left for work: "email me updates and don't forget to document everything, even the discussion about fixes and changes." GCP queue emails added (`gcp_watch.sh`, polls every 10 min) alongside the Mac run emails.
+- 2026-12-01 ~06:15: Before leaving for work, I asked for email updates and for everything to be documented, including the discussions about fixes and changes, not only the results. GCP queue emails added (`gcp_watch.sh`, polls every 10 min) alongside the Mac run emails.
 - 2026-12-01 ~09:00: **TDS stays at lr 1e-3.** The 150-ep Mac final at lr 2e-3 (Run F3) got 19.32 vs F2's 18.54: the borderline 40-epoch edge didn't hold. GCP's 150-ep TDS final (19.36) agrees with the Mac within 0.8, so the Mac numbers are trustworthy after the BN fix.
-- 2026-12-01 ~09:00: **Mail.app hung (~07:00–09:00);** 4 update emails didn't send. Restarted Mail; `email.sh` now times out after 90 s, retries 3×, restarts Mail if it's hung, and logs failures. Sent Samir a catch-up email.
+- 2026-12-01 ~09:00: **Mail.app hung (~07:00–09:00);** 4 update emails didn't send. Restarted Mail; `email.sh` now times out after 90 s, retries 3×, restarts Mail if it's hung, and logs failures. Claude sent me a catch-up email.
 - 2026-12-01 ~09:20: **Hybrid GRU keeps lr 1e-3** (5e-4: 17.19, 2e-3: 20.07, 1e-3: 16.39). **(d) attempt 2 done:** 4/8/12/16 sessions → 30.93/24.61/22.60/21.95 with equal steps (`d_data_efficiency.md`).
 - 2026-12-01 ~09:30: **Mac speed check for the hybrid:** GRU on MPS is ~6× slower than LSTM (2.13 vs 0.34 s/step), but downsampling by 2 or 3 brings a 150-ep GRU hybrid to ~6 or ~4.5 h, feasible overnight. GRU on MPS verified correct (identical training steps to CPU). So the **Mac hybrid row can use the winning GRU hybrid** instead of an LSTM stand-in, if downsampling doesn't hurt (GCP d = 2/3 results due ~10:15 / ~10:50). `hybrid.yaml` now also exposes `downsample` (commit cb10fef).
 - 2026-12-01 ~09:45: **Hybrid downsample 2 chosen** (GCP 40 ep: 15.11 vs 16.39 without). A tie by the 2-point rule, but it's not worse and it halves the GRU cost on the Mac, so it's used for both hybrid finals (ruling in `03_hybrid.md` Run H3). The Mac hybrid GRU 150-ep final started 09:43 (~7.8 h). The GCP hybrid final was inserted into the queue right after the d = 3 run; the GRU lr checks follow.
-- 2026-12-01 ~10:15: **Day 4 planned with Samir.** He wanted to try all three Transformer variants ("make sure we tried out everything"), so it's a ladder: A plain, B conv + Transformer, C conv + Conformer. Only the winner of the 40-epoch screens gets the 150-epoch finals ("why would we do the others also"). **Every model is tested both ways** (full session and chunked), so the Transformer's test conditions match. Design and plan in `results/plans/2026-12-01-day4-transformer*.md`. Branch `day1-tds` pushed to GitHub (private) as a backup; plan: merge to main after today's review, then push at the end of each day.
+- 2026-12-01 ~10:15: **Day 4 planned.** I wanted to try all three Transformer variants so nothing reasonable was left untested, so it's a ladder: A plain, B conv + Transformer, C conv + Conformer. Only the winner of the 40-epoch screens gets the 150-epoch finals; I saw no reason to spend 150-epoch runs on variants the screens had already ruled out. **Every model is tested both ways** (full session and chunked), so the Transformer's test conditions match. Design and plan in `results/plans/2026-12-01-day4-transformer*.md`. Branch `day1-tds` pushed to GitHub (private) as a backup; plan: merge to main after today's review, then push at the end of each day.
 - 2026-12-01 ~10:30: **Day 4 code done** (commits 368a590, 40a25a6, a609239): chunked test pass; `TransformerEncoder` (A/B/C configs, all within 4% of TDS size); MPS checks pass for all three (including Conformer's BatchNorm1d). Suite 110/110.
 - 2026-12-01 ~10:30: **Found and fixed a launcher hazard** (commit 96ada20). `run_experiment.sh` used one shared code folder for all runs, so starting a second run after a new commit would have switched the code under the running hybrid final (and recorded the wrong commit). Now there's one folder per commit. Caught before it happened.
 - 2026-12-01 ~10:35: **Chunk settings fixed by measurement** (commit c2378c4). Window 625 / stride 500 inflated the LSTM's test CER from 15.24 to 23.00 (extra insertions near window edges). Stride 250 (1.5 s margins) gives 15.19. TDS: chunked = full exactly (21.44). Details in `04_transformer.md`.
-- 2026-12-01 ~10:37: **GCP login expired** (gcloud needs an interactive `gcloud auth login`). The VM keeps running and still stops itself at 11:07 (Google-side limit), so no cost risk, but it can't be restarted until Samir logs in again; emailed him. Queue 3 is ready (`scripts/gcp/queues/q3_day4_and_rest.txt`).
+- 2026-12-01 ~10:37: **GCP login expired** (gcloud needs an interactive `gcloud auth login`). The VM keeps running and still stops itself at 11:07 (Google-side limit), so no cost risk, but it can't be restarted until I log in again; Claude emailed me. Queue 3 is ready (`scripts/gcp/queues/q3_day4_and_rest.txt`).
 - 2026-12-01 ~10:38: **Transformer screens moved to the Mac** (B, then C, then A, 40 epochs each) so Day 4 isn't blocked by GCP and the ladder is compared on one machine. They share the GPU with the hybrid final (hybrid 1.31 → 1.93 s/step; its finish moves to about 7 PM).
 - 2026-12-01 ~11:55: **Transformer screens B and C done** (Mac, 40 ep): conv + Transformer 15.95, **conv + Conformer 13.07** (best 40-epoch result so far; chunked test 14.50). Hybrid GRU d = 3 on GCP: 14.82, a tie with d = 2, so the finals keep d = 2 (ruling in `03_hybrid.md` Run H4).
 - 2026-12-01 ~11:53: **GCP queue 3 started on a fresh VM** (emg-alt2, us-central1-c) after emg-alt hit its 10 h stop and every zone was out of L4s for ~25 min. The hybrid GCP final restarted from epoch 0 (its checkpoint is on emg-alt's disk).
-- 2026-12-01 ~14:00: **Plain Transformer (A) is very slow on the Mac** (~15 min/epoch, epoch 5/40, still at the 100% plateau) and slows the hybrid final (now epoch 76/150, finish ~6:15 PM). Discussed with Samir; he chose to keep everything running as is. Branch pushed to GitHub at 13:45 (Days 1–4 so far); merge to main after the hybrid final is recorded tonight.
+- 2026-12-01 ~14:00: **Plain Transformer (A) is very slow on the Mac** (~15 min/epoch, epoch 5/40, still at the 100% plateau) and slows the hybrid final (now epoch 76/150, finish ~6:15 PM). I chose to keep everything running as is. Branch pushed to GitHub at 13:45 (Days 1–4 so far); merge to main after the hybrid final is recorded tonight.
 - 2026-12-01 ~15:35: **GCP queue 3 finished** (emg-alt2 stopped itself). Hybrid GRU GCP final: **val 13.20, test 14.33 full / 14.26 chunked**, best finished model so far. GRU lr 5e-4: 16.24; lr 2e-3: 25.68 (too high). LSTM no-dropout control finished; its numbers are on the VM's disk (fetch later).
-- 2026-12-01 ~15:45: Samir asked about a software update. Nothing was installed; only Command Line Tools 27.2 is pending. Asked him not to restart until the hybrid final is recorded and pushed (~7:45 PM).
-- 2026-12-01 ~18:04: **GCP queue 4 launched** (Conformer lr 5e-4 / 2e-3 at 40 ep, then its 150-ep GCP final) after Samir asked why GCP was off (queue 3 had finished and the VM powers itself off). Every zone was out of L4s; the retry loop keeps trying every 10 min.
+- 2026-12-01 ~15:45: I asked about a software update. Nothing was installed; only Command Line Tools 27.2 is pending. Decided not to restart until the hybrid final is recorded and pushed (~7:45 PM).
+- 2026-12-01 ~18:04: **GCP queue 4 launched** (Conformer lr 5e-4 / 2e-3 at 40 ep, then its 150-ep GCP final) after I asked why GCP was off (queue 3 had finished and the VM powers itself off). Every zone was out of L4s; the retry loop keeps trying every 10 min.
 - 2026-12-01 ~18:30: **Day 3 done.** Mac hybrid GRU final (d = 2): val **14.13**, test **15.11** full / **15.02** chunked, best epoch 93, 8.8 h. A tie with the Mac LSTM (14.33 / 15.24) by the 2-point rule; GCP copy 13.20 / 14.33. Hybrid row of `comparison_mac.md` filled. Suite 110/110; branch merged into main (fast-forward) and pushed.
 - 2026-12-01 ~19:22: **GCP queue 4 running** on fresh VM emg-alt3 (us-central1-b) after ~70 min of no L4s.
 - 2026-12-01 ~20:50: **Conformer keeps lr 1e-3** (GCP 40 ep: 5e-4 → 14.11, 2e-3 → 14.33; Mac 1e-3 → 13.07). GCP Conformer final started 20:23. Mac Conformer final at epoch 98/150 (best val 13.42 so far). Plain Transformer A at epoch 28/40 (best 29.51), crawling while it shares the GPU.
-- 2026-12-01 ~21:00: Samir: "keep it busy with other testing since a slot is available." **Appended to the live GCP queue** (`scripts/gcp/queues/q4_additions.txt`): (b) augmentation ablation on the Conformer (all on / no rotation / no jitter / no SpecAugment / all off, 40 ep; a GCP all-on run so (b) is on one machine) and (d) Conformer at 4/8/12 sessions (4800 steps each). Override syntax checked locally (`--cfg job`). Whatever the 6 h stop (~01:14) cuts off resumes in the next queue.
+- 2026-12-01 ~21:00: GCP had a free slot, so I asked for it to be kept busy with more testing. **Appended to the live GCP queue** (`scripts/gcp/queues/q4_additions.txt`): (b) augmentation ablation on the Conformer (all on / no rotation / no jitter / no SpecAugment / all off, 40 ep; a GCP all-on run so (b) is on one machine) and (d) Conformer at 4/8/12 sessions (4800 steps each). Override syntax checked locally (`--cfg job`). Whatever the 6 h stop (~01:14) cuts off resumes in the next queue.
 
 - 2026-12-01 ~21:05: **Mac overnight: (d) for the hybrid GRU (d = 2)** at 4/8/12 sessions (4800 steps each), starting automatically once the Conformer final and the plain Transformer screen finish. Ruling: the hybrid is the "best RNN-type model" for (d) (Mac final 14.13 vs LSTM 14.33, a tie; the hybrid is the stronger GCP model, 13.20, and its 16-session point is H3). Cost if wrong: the LSTM curve would need 3 more runs.
 - 2026-12-01 ~22:05: **Mac Conformer final: val 12.78, test 13.14 (chunked)**, the best Mac model; all four rows of `comparison_mac.md` now filled. Ranking on the Mac: Conformer 12.78 < hybrid GRU 14.13 ≈ LSTM 14.33 < TDS 18.54.
@@ -424,23 +426,24 @@ Nothing is open.
 - 2026-12-02 ~00:56: **GCP Conformer final: val 12.07, test 13.49 (chunked)**, best GCP model. **(b) ablation done** (`b_augmentation.md`): all on 13.74, no rotation 13.20, no jitter 15.75, no SpecAugment 12.96, all off 13.87 (val); only jitter removal reaches the 2-point bar, so H4's ranking isn't supported at 40 epochs. (d) Conformer 4-session run started on GCP; it will be cut off by the 01:14 stop and resume in the next queue. Mac (d) hybrid: 4 sessions → val 24.30, test 24.88; 8 sessions running. Day 4 merged into main and pushed.
 - 2026-12-02 ~01:26: **GCP queue 5 launched on fresh VM emg-alt4 (europe-west4-b)**: us-central1 had no L4 when emg-alt3 stopped. Fresh VM, so the (d) Conformer 4-session run restarts from 0.
 - 2026-12-02 ~03:37: **Mac (d) hybrid curve done:** 4/8/12 sessions → val 24.30 / 19.05 / 16.57 (16 = H3, 15.11). Better than TDS at every size, by the most at the smallest size.
-- 2026-12-02 ~03:40: **gcloud login expired again** (re-auth needed every ~16 h for this account). Queue 5 is unaffected (runs on the VM, stops itself by ~11:26), but it can't be checked or fetched until Samir runs `gcloud auth login`.
+- 2026-12-02 ~03:40: **gcloud login expired again** (re-auth needed every ~16 h for this account). Queue 5 is unaffected (runs on the VM, stops itself by ~11:26), but it can't be checked or fetched until I run `gcloud auth login`.
 
 - 2026-12-02 ~03:50: **Mac (idle) runs a (b) follow-up:** Conformer 150 epochs with **all augmentation off** (`aug/mac_conformer_all_off_150ep`), to compare with the Mac final (all on, 12.78). The 40-epoch ablation may be too short for overfitting to show; this tests that directly. Cost if not useful: ~3 h of otherwise idle Mac time.
 - 2026-12-02 ~05:25: **(b) 150-epoch follow-up:** Conformer with all augmentation off: val 13.85, test 15.67 (chunked), vs all on 12.78 / 13.14. Augmentation helps test by 2.5 points at 150 epochs; the 40-epoch ablation understated it. Mac idle until the next decision.
 - 2026-12-02 ~05:30: **Mac runs a second (b) follow-up:** Conformer 150 epochs **without temporal jitter** (`aug/mac_conformer_no_jitter_150ep`), the only single augmentation that mattered at 40 epochs (15.75 vs 13.74). Tests whether that holds with full training. ~1.8 h.
-- 2026-12-02 ~07:15: **(b) no-jitter 150-ep follow-up: val 14.98, test 15.97** vs all on 12.78 / 13.14. Jitter matters most (reproduces the 40-epoch result); H4's ranking is reversed. Mac idle; gcloud login still expired (waiting on Samir).
-- 2026-12-02 ~07:30: Samir asked whether the Mac had anything left. Required Mac work (one 150-ep final per architecture) is done. **Mac now runs extra seeds for the top two** so the Mac table also gets error bars and the Conformer-vs-hybrid gap (1.35 val) can be judged against seed noise: Conformer s1502, s1503 (~1.8 h each), then hybrid GRU s1502 (~5–6 h with the GPU to itself). GCP seeds stay the headline table.
-- 2026-12-02 ~09:45: gcloud re-login done from Samir's phone (`gcloud auth login --no-launch-browser`, code pasted into the session; first attempt picked his personal account and was rejected, second used the UCLA account).
+- 2026-12-02 ~07:15: **(b) no-jitter 150-ep follow-up: val 14.98, test 15.97** vs all on 12.78 / 13.14. Jitter matters most (reproduces the 40-epoch result); H4's ranking is reversed. Mac idle; gcloud login still expired (waiting on me).
+- 2026-12-02 ~07:30: I asked whether the Mac had anything left to run. Required Mac work (one 150-ep final per architecture) is done. **Mac now runs extra seeds for the top two** so the Mac table also gets error bars and the Conformer-vs-hybrid gap (1.35 val) can be judged against seed noise: Conformer s1502, s1503 (~1.8 h each), then hybrid GRU s1502 (~5–6 h with the GPU to itself). GCP seeds stay the headline table.
+- 2026-12-02 ~09:45: I re-logged in to gcloud from my phone (`gcloud auth login --no-launch-browser`, code pasted into the session; the first attempt picked my personal account and was rejected, second used the UCLA account).
 - 2026-12-02 ~09:47: **Queue 5 results:** (d) Conformer 4/8/12 → 22.40 / 17.41 / 16.06 (best at every size; recorded in `d_data_efficiency.md` with all three curves). GCP seeds: Conformer s1502 12.18 / 14.52, s1503 12.38 / 13.70; hybrid s1502 13.82 / 14.65; hybrid s1503 running (done ~10:35, VM stops itself).
 - 2026-12-02 ~12:55: **Hybrid GCP seed 1503: 13.58 / 14.93** (chunked 15.15). GCP 3-seed means so far: **Conformer val 12.21 ± 0.16, test 13.90 ± 0.55; hybrid val 13.53 ± 0.31, test 14.65 ± 0.30 (full; chunked 14.69 ± 0.45).** Every Conformer seed beats every hybrid seed on val. Queue 5 done; queue 6 (GRU ×3, TDS ×2) restarted emg-alt4 at 12:18 and is running (done ~21:00–22:00). Mac Conformer seed 1502: 12.21 / 13.75; seed 1503 running.
 
 - 2026-12-02 ~13:50: **comparison_gcp.md created** (Conformer, hybrid complete; TDS 1/3, GRU 0/3 pending queue 6). **Figures** in `results/figures/` (`make_figures.py` → fig1 architectures (GCP seeds), fig2 Mac training curves, fig3 data efficiency, fig4 augmentation; PDF + PNG). Colors: reference palette slots 1–4 in fixed order, one color per model across all figures; the palette validator could not be run (no Node.js on the Mac), so every figure also has a legend and direct labels. Re-run the script when the queue 6 seeds land.
-- 2026-12-02 ~14:10: **Report skeleton** `report/main.tex` (NeurIPS 2024 preprint style; needs `neurips_2024.sty` from the NeurIPS site to build). Abstract, methods and results drafted from `results/` with a source comment per section; `\todo{}` marks pending numbers (TDS/GRU seeds) and the parts Samir should write (intro, discussion, conclusion, name). Hypotheses scored: H1 half-supported (RNN beats TDS, but its val→test gap is smaller, not larger), H2 not supported, H3 supported for plain attention but refuted for the Conformer, H4 ranking reversed, H5 diminishing returns supported.
-- 2026-12-02 ~14:30: Samir approved (1) recovering the TDS chunked re-test and the LSTM no-dropout control from the stopped VMs' disks, and (2) more seeds for the (b) finding. **Ruling on (2):** the seeds run on GCP as **3 seeds each** (1501–1503) of no-jitter and all-off at 150 epochs, not 2 extra seeds next to the Mac singletons, because the "all on" baseline with 3 seeds is the GCP Conformer finals, and Mac and GCP numbers aren't mixed in one comparison. 6 runs (~$10.50) instead of the 4 (~$6) discussed. Cost if wrong: ~$4.50 of credit. Queue 7 starts when queue 6's VM stops.
+- 2026-12-02 ~14:10: **Report skeleton** `report/main.tex` (NeurIPS 2024 preprint style; needs `neurips_2024.sty` from the NeurIPS site to build). Abstract, methods and results drafted from `results/` with a source comment per section; `\todo{}` marks pending numbers (TDS/GRU seeds) and the parts I still had to provide (intro, discussion, conclusion, name). Hypotheses scored: H1 half-supported (RNN beats TDS, but its val→test gap is smaller, not larger), H2 not supported, H3 supported for plain attention but refuted for the Conformer, H4 ranking reversed, H5 diminishing returns supported.
+- 2026-12-02 ~14:30: I approved (1) recovering the TDS chunked re-test and the LSTM no-dropout control from the stopped VMs' disks, and (2) more seeds for the (b) finding. **Ruling on (2):** the seeds run on GCP as **3 seeds each** (1501–1503) of no-jitter and all-off at 150 epochs, not 2 extra seeds next to the Mac singletons, because the "all on" baseline with 3 seeds is the GCP Conformer finals, and Mac and GCP numbers aren't mixed in one comparison. 6 runs (~$10.50) instead of the 4 (~$6) discussed. Cost if wrong: ~$4.50 of credit. Queue 7 starts when queue 6's VM stops.
 - 2026-12-02 ~14:45: **Recovered the stopped VMs' logs** (emg-alt, emg-alt2, emg-alt3 → `logs/fetched/<vm>/`) by attaching each disk read-only to a temporary e2-small VM (deleted after; disks reattached as boot). Also copied the GCP TDS final's best checkpoint for the chunked re-test (running on the Mac CPU).
 - 2026-12-02 ~14:55: **Correction to the MPS LSTM bug.** The recovered no-dropout control (20.65 vs 19.38 with dropout) showed missing dropout can't explain the Mac's 59.9. Re-tested: with gradients on, PyTorch 2.3's MPS LSTM with dropout > 0 computes corrupted outputs (390% off, 4× norm, deterministic), not merely "no dropout"; the first diagnosis had been measured with gradients off. The fix (`layerwise_forward`) is unaffected and re-verified. `02_rnn.md` and `concepts.md` corrected (the "dropout helps escape the plateau" claim was withdrawn).
 - 2026-12-02 ~15:10: GCP TDS final re-tested chunked on the Mac CPU: 21.22 = full session = the original CUDA test. Items (1) done; (2) queued as queue 7.
-- 2026-12-02 ~15:40: Samir asked for drafts of the introduction and discussion; written into `report/main.tex` (with `report/refs.bib`, 6 references to verify before submitting). Every number in them traces to results/; the jitter explanation is marked as an untested hypothesis, with a TODO to update after the queue 7 seeds.
-- 2026-12-02 ~16:30: **Report front/back matter from Samir.** Name "Samir Hanna"; solo project; course ECE C247A (Samir wrote "ECE 247/C247"; handout #18 says C147A/C247A, so the graduate number C247A is used); Prof. Suhas Diggavi, no TA help. Switched `neurips_2024` to the `[final]` option the handout requires (was `preprint`). Added Acknowledgments, Contribution Statement (solo) and a drafted AI Usage Statement (handout requires it; Samir to confirm wording). Samir asked Claude to make all remaining report edits from info he provides.
+- 2026-12-02 ~15:40: I asked Claude to draft the introduction and discussion; drafts written into `report/main.tex` (with `report/refs.bib`, 6 references to verify before submitting). Every number in them traces to results/; the jitter explanation is marked as an untested hypothesis, with a TODO to update after the queue 7 seeds.
+- 2026-12-02 ~16:30: **Report front/back matter.** I gave my name (Samir Hanna); solo project; course ECE C247A (I wrote it as "ECE 247/C247"; handout #18 says C147A/C247A, so the graduate number C247A is used); Prof. Suhas Diggavi, no TA help. Switched `neurips_2024` to the `[final]` option the handout requires (was `preprint`). Added Acknowledgments, Contribution Statement (solo) and a drafted AI Usage Statement (handout requires it; I'll confirm the wording). From here on I give Claude the information and Claude makes the report edits.
 - 2026-12-02 ~18:40: Queue 6 status: GRU s1501 val 14.24 / test 14.37 full / 14.48 chunked; GRU s1502 15.11 / 15.76 / 15.39; TDS s1502 19.32 / 21.29 / 21.29. TDS s1503 running, GRU s1503 last; VM hard stop ~22:20 PST may cut GRU s1503, in which case queue 7 reruns it first (run_queue skips finished runs). Mac: queued hybrid seed 1503 (150 ep) after hybrid s1502, so the Mac table has 3 seeds for the top two models (keeps the Mac busy overnight, ~02:30 finish).
+- 2026-12-02 ~19:00: **Documentation voice and budget cleanup (my request).** The constraints section still said "$50 credit, $45 ceiling"; updated to the $250 ceiling on the $300 trial everywhere it is stated as current (section 2, 7a, C12, section 11), keeping the original $45 as history. I asked that my quoted remarks stay in the records but be written in my own voice, so the results files and plans now state my decisions in the first person ("I decided ...") instead of quoting chat messages; what Claude did is still attributed to Claude. AI Usage Statement rewritten to give a fuller account of my role (questions, decisions, setup, review) alongside what Claude Code did.

@@ -30,7 +30,7 @@
   - never above $45 total;
   - every VM gets `--max-run-duration` and `--instance-termination-action=STOP`;
   - every VM session is logged in `results/gcp_budget.md`.
-- **Concepts:** every technique used in the code gets a plain-language entry in `results/concepts.md` (what it is / why it helps here / where in the code), written for Samir to explain in an oral check.
+- **Concepts:** every technique used in the code gets a plain-language entry in `results/concepts.md` (what it is / why it helps here / where in the code), written so I can explain it in an oral check.
 
 ## Review Focus
 
@@ -315,7 +315,7 @@
   - `scripts/gcp/setup_vm.sh`: runs on the VM. It installs Python 3.10, creates the venv from `requirements.txt` minus kenlm, clones the private repo, and runs `download_single_user.sh`.
   - The measured L4 seconds per epoch, written into section 7a.
 
-- [ ] **Step 1 (Samir):** install and sign in.
+- [ ] **Step 1 (me):** install and sign in.
   ```
   ! brew install --cask google-cloud-sdk
   ! gcloud auth login
@@ -325,7 +325,7 @@
 - [ ] **Step 2: Set guardrail 1.**
   - Set the project and enable the Compute Engine API.
   - Create a **$45 budget with alerts at 50/80/100%** in Billing → Budgets & alerts.
-  - Check the L4 quota in us-central1 (`gcloud compute regions describe us-central1` → `NVIDIA_L4_GPUS`). If the quota is 0, request 1 (Samir submits the request).
+  - Check the L4 quota in us-central1 (`gcloud compute regions describe us-central1` → `NVIDIA_L4_GPUS`). If the quota is 0, request 1 (I submit the request).
   - Record the quota in `gcp_budget.md`.
 
 - [ ] **Step 3: Check the prices** in the console's pricing calculator: `g2-standard-4` on-demand and spot in us-central1. Record both in `gcp_budget.md`, and fix section 7a if they differ from $0.71 / $0.28.
@@ -338,7 +338,7 @@
 - [ ] **Step 5: Create the benchmark VM.** Add a ledger line *before* creating it: estimated 2 h ≈ $1.50, running total ≤ $45. Then run `scripts/gcp/create_vm.sh emg-bench 3`.
 
 - [ ] **Step 6: Set up the VM and run the benchmark.**
-  - SSH in and run `setup_vm.sh`. Samir authenticates `gh` on the VM to clone the private repo.
+  - SSH in and run `setup_vm.sh`. I authenticate `gh` on the VM to clone the private repo.
   - Run a 2-epoch TDS benchmark:
     ```
     scripts/run_experiment.sh bench/l4_2ep model=tds trainer.max_epochs=2 && sudo shutdown -h now

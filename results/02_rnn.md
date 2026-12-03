@@ -5,7 +5,7 @@ The plan and decision rules are in [project_plan.md](project_plan.md); the desig
 - **Selection** uses `val/CER` only.
 - **Gaps:** ≥ 2.0 points is a real difference; anything smaller is a tie.
 - **Tuning runs** are 40 epochs (the lesson from TDS Runs 3–5).
-- **Size:** size-matched first; try bigger only if it underfits (Samir, Nov 30).
+- **Size:** size-matched first; try bigger only if it underfits (my decision, Nov 30).
 
 ## Design
 

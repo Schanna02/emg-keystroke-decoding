@@ -1,5 +1,5 @@
 # Queue 5 (Dec 2, overnight, launched when emg-alt3 stops after queue 4).
-# Samir: "keep it busy with other testing since a slot is available".
+# I asked for the free GCP slot to be kept busy with more testing.
 # 1. (d) Conformer, 4/8/12 sessions (4800 steps). The 4-session run resumes
 #    from last.ckpt (cut off by queue 4's 6 h stop); the others start fresh.
 transformer/d2_train4_4800steps model=conformer user=single_user_train4 trainer.max_epochs=160 lr_scheduler.scheduler.warmup_epochs=40
