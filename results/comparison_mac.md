@@ -25,7 +25,8 @@ Added Dec 2 so the Mac table also has seed error bars for the two closest models
 | **Conformer mean ± std** | | **12.16 ± 0.65** | **13.57 ± 0.37** | |
 | Hybrid (GRU, d=2) | 1501 (HF-Mac, above) | 14.13 | 15.02 | 8.8 h |
 | Hybrid (GRU, d=2) | 1502 (`hybrid/mac_hgru_ds2_final_150ep_s1502`, commit a012fa1, best epoch 124) | 13.54 | 15.09 (full session 14.72) | 6.2 h |
-| Hybrid (GRU, d=2) | 1503 | queued after 1502 (~02:30 Dec 3) | | |
+| Hybrid (GRU, d=2) | 1503 (`hybrid/mac_hgru_ds2_final_150ep_s1503`, commit 3de4bd9, best epoch 142) | 13.80 | 14.52 (full session 14.46) | 6.3 h |
+| **Hybrid mean ± std** | | **13.82 ± 0.30** | **14.88 ± 0.31** (full 14.76 ± 0.33) | |
 
-The Mac Conformer mean (12.16 val) matches the GCP mean (12.21 ± 0.16), so the hardware replication holds across seeds, not just for seed 1501.
+The Mac means match the GCP means for both models: Conformer 12.16 vs 12.21 val, hybrid 13.82 vs 13.53 val. So the hardware replication holds across seeds, not just for seed 1501, and the Conformer beats the hybrid on every Mac seed too (worst Conformer 12.78 < best hybrid 13.54).
 
