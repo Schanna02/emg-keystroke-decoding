@@ -46,4 +46,18 @@ Same configs as the Mac follow-ups, run on GCP (emg-alt5, L4) with seeds 1501–
 | no temporal jitter | 1503 | `aug/gcp_conformer_no_jitter_150ep_s1503` | 14.18 | 16.79 | 147 | 094766d |
 | all off | 1501 | `aug/gcp_conformer_all_off_150ep_s1501` | 13.45 | 15.69 | 141 | 094766d |
 | all off | 1502 | `aug/gcp_conformer_all_off_150ep_s1502` | 13.03 | 15.65 | 136 | 094766d |
-| all off | 1503 | `aug/gcp_conformer_all_off_150ep_s1503` | running (from 07:25) | | | |
+| all off | 1503 | `aug/gcp_conformer_all_off_150ep_s1503` | 13.91 | 16.25 | 106 | 094766d |
+
+| Setting (3 seeds) | val/CER | test/CER (chunked) |
+|---|---|---|
+| all on | **12.21 ± 0.16** | **13.90 ± 0.55** |
+| no temporal jitter | 14.43 ± 0.26 | 16.24 ± 0.53 |
+| all off | 13.46 ± 0.44 | 15.86 ± 0.34 |
+
+**What the seeds show (Dec 3):**
+- **Both ablations are clearly worse than all on,** on val and on test, on every seed (worst all-on seed 12.38 val < best ablation seed 13.03). The 150-ep single-seed Mac results are reproduced.
+- **Removing jitter alone is worse on val than removing everything** (14.43 vs 13.46; every no-jitter seed is worse than every all-off seed, and the Mac shows the same, 14.98 vs 13.85). On test the two overlap (16.24 vs 15.86). So the augmentations interact: rotation + SpecAugment *without* jitter seem to hurt. Explaining it would need the other combinations (e.g. jitter only), which were not run.
+- **All off costs more on test than on val** (+1.96 vs +1.25), so augmentation mostly buys generalization to the unseen test session.
+- H4's predicted ranking (rotation > SpecAugment > jitter) stays reversed: jitter is the one that matters.
+
+All 6 runs: commit 094766d, emg-alt5 (us-central1-c), ~1.5–1.8 h each. Logs (no checkpoints) fetched to `logs/fetched/emg-alt5/aug_logs.tgz`.

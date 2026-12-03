@@ -145,7 +145,8 @@ def fig_data_efficiency():
 # b_augmentation.md. Left: 40-epoch ablation (val). Right: 150-epoch follow-ups (test, chunked).
 ABL40 = [("All on", 13.74), ("No band rotation", 13.20), ("No time jitter", 15.75),
          ("No SpecAugment", 12.96), ("All off", 13.87)]
-ABL150 = [("All on", 12.78, 13.14), ("No time jitter", 14.98, 15.97), ("All off", 13.85, 15.67)]
+# 150 epochs, GCP, seeds 1501-1503 (b_augmentation.md "3 seeds"; all on = GCP Conformer finals): test chunked
+ABL150 = [("All on", [13.49, 14.52, 13.70]), ("No time jitter", [16.21, 15.73, 16.79]), ("All off", [15.69, 15.65, 16.25])]
 
 
 def fig_augmentation():
@@ -165,15 +166,17 @@ def fig_augmentation():
     ax.grid(axis="y", visible=False)
 
     ax = axes[1]
-    labels = [a for a, *_ in ABL150][::-1]
-    tests = [t for *_, t in ABL150][::-1]
+    labels = [a for a, _ in ABL150][::-1]
+    seeds = [t for _, t in ABL150][::-1]
+    tests = [st.mean(t) for t in seeds]
     ax.barh(range(len(tests)), tests, height=0.6, color=c, edgecolor="white", linewidth=2)
-    for i, v in enumerate(tests):
-        ax.text(v + 0.2, i, f"{v:.2f}", va="center", fontsize=6.5, color=TEXT)
+    for i, (v, ts) in enumerate(zip(tests, seeds)):
+        ax.scatter(ts, [i] * len(ts), s=8, color=TEXT, zorder=3, linewidths=0)
+        ax.text(max(ts) + 0.6, i, f"{v:.1f}", va="center", fontsize=6.5, color=TEXT)
     ax.set_yticks(range(len(tests)), labels)
     ax.set_xlim(0, 19)
     ax.set_xlabel("Test CER (%, chunked)")
-    ax.set_title("150 epochs (Mac)", color=TEXT)
+    ax.set_title("150 epochs (GCP, 3 seeds)", color=TEXT)
     ax.grid(axis="y", visible=False)
     fig.tight_layout()
     save(fig, "fig4_augmentation")
