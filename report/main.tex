@@ -1,9 +1,10 @@
 % emg2qwerty final project report (NeurIPS format, 7 pages max excluding references).
-% Skeleton drafted Dec 2 from results/ (every number below is traceable to a results file;
-% the file is named in a comment next to it). \todo{} marks what is still pending.
+% Every number below is traceable to a results file (named in a comment next to it).
+% \todo{} would mark anything still pending (none as of Dec 3).
 %
-% Build: put neurips_2024.sty (from the NeurIPS website) next to this file, then
+% Build: neurips_2024.sty (official NeurIPS 2024 style) is in this folder. Then either
 %   pdflatex main && bibtex main && pdflatex main && pdflatex main
+% or `tectonic main.tex`. Overleaf: upload the zip from report/overleaf/ (figures in figures/).
 \documentclass{article}
 \usepackage[final]{neurips_2024}  % handout requires the final option
 \usepackage[utf8]{inputenc}
@@ -17,7 +18,7 @@
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \graphicspath{{../results/figures/}}
 
-\title{Convolution Inside Attention: Comparing Four Encoder Families\\for Single-User sEMG Typing Decoding}
+\title{Convolution Inside Attention: Comparing Four Encoder Families for Single-User sEMG Typing Decoding}
 
 \author{Samir Hanna \\ ECE C247A, UCLA \\ \texttt{schanna@g.ucla.edu}}
 
@@ -68,9 +69,9 @@ All models share the front end (spectrogram normalization, rotation-invariant ML
 
 \subsection{Training and tuning protocol}
 % project_plan.md section 5; configs/optimizer, lr_scheduler
-Adam, learning rate $10^{-3}$, 10-epoch linear warmup then cosine decay, batch 32, gradient clipping at 1.0 for recurrent and attention models, and the standard augmentations (band rotation, temporal jitter up to 60 ms, SpecAugment). Each architecture gets about 5 tuning runs at 40 epochs (learning rate $\{5\!\times\!10^{-4}, 10^{-3}, 2\!\times\!10^{-3}\}$ plus architecture-specific knobs). A change is adopted only if it improves validation CER by at least 2 points; ties keep the default. Finals train for 150 epochs. The headline table uses three seeds on identical GPUs (NVIDIA L4). A second hardware platform (Apple M4 Pro) replicates every model with one seed, and the two best models with three.
+Adam, learning rate $10^{-3}$, 10-epoch linear warmup then cosine decay, batch 32, gradient clipping at 1.0 for recurrent and attention models, and the standard augmentations (band rotation, temporal jitter up to 60 ms, SpecAugment \cite{park2019specaugment}). Each architecture gets about 5 tuning runs at 40 epochs (learning rate $\{5\!\times\!10^{-4}, 10^{-3}, 2\!\times\!10^{-3}\}$ plus architecture-specific knobs). A change is adopted only if it improves validation CER by at least 2 points; ties keep the default. Finals train for 150 epochs. The headline table uses three seeds on identical GPUs (NVIDIA L4). A second hardware platform (Apple M4 Pro) replicates every model with one seed, and the two best models with three.
 
-\textbf{Correctness checks.} Cross-hardware replication exposed two silent bugs in PyTorch's Apple-GPU backend: wrong BatchNorm2d gradients, and a corrupted LSTM forward pass whenever inter-layer dropout is on and gradients are tracked (Mac val CER 59.9 vs 19.4 on the GPU cluster for the same config; a no-dropout control at 20.6 ruled out "dropout merely skipped"). Both were fixed with numerically verified workarounds before any reported run. \todo{1--2 sentences; good "lessons learned" material} % results/concepts.md, 02_rnn.md
+\textbf{Correctness checks.} Cross-hardware replication exposed two silent bugs in PyTorch's Apple-GPU backend: wrong BatchNorm2d gradients, and a corrupted LSTM forward pass whenever inter-layer dropout is on and gradients are tracked (Mac val CER 59.9 vs 19.4 on the GPU cluster for the same config; a no-dropout control at 20.6 ruled out ``dropout merely skipped''). Both were fixed with numerically verified workarounds before any reported run. Neither bug raised an error. Both were found only because the same configuration scored worse on the Mac than on the cloud GPUs (TDS 27.9 vs 22.0 validation CER; LSTM 59.9 vs 19.4), and then traced by comparing forward outputs and gradients on CPU and Apple GPU. Without the second platform, both would have silently biased the comparison, the LSTM bug against the recurrent models. % results/concepts.md, 02_rnn.md
 
 % ------------------------------------------------------------------
 \section{Results}
@@ -95,38 +96,38 @@ Conv + Conformer & 5.34M & $\mathbf{12.21 \pm 0.16}$ & $\mathbf{13.90 \pm 0.55}$
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.62\linewidth]{fig1_architectures.pdf}\hfill
-\includegraphics[width=0.36\linewidth]{fig2_training_curves.pdf}
-\caption{Left: final CER per architecture (bars are means; dots are seeds). Right: validation CER during training (Mac, seed 1501).}
+\includegraphics[width=0.8\linewidth]{fig1_architectures.pdf}
+\caption{Final CER per architecture on GCP (bars are means over three seeds; dots are individual seeds).}
 \label{fig:arch}
 \end{figure}
 
-\todo{Discuss. Draft points:}
-\begin{itemize}
-  \item \textbf{H1} (RNN beats TDS but has a larger val--test gap): first half supported (14.3 vs 18.5 val on Mac). Second half \emph{not} supported: the LSTM's gap is 0.9 vs 2.9 for TDS, so long context helps generalization to the unseen test session.
-  \item \textbf{H2} (hybrid best overall): not supported. The hybrid beats the BiGRU on every GCP seed (13.53 vs 14.78 val), but by less than the 2-point bar, ties the BiLSTM on the Mac (14.13 vs 14.33), and loses to the Conformer on every seed.
-  \item \textbf{H3} (Transformer does not beat the others): supported for plain attention (24.0 at 40 epochs, below even TDS) and \emph{refuted} for the Conformer.
-  \item Conformer vs hybrid: a 1.3-point mean gap, but every Conformer seed beats every hybrid seed, about 5 seed-stds apart.
-\end{itemize}
+The ranking in Table~\ref{tab:main} and Figure~\ref{fig:arch} holds on every seed and on both machines: on validation CER, Conformer $<$ hybrid $<$ BiGRU $<$ TDS. Every model that adds recurrence or attention improves on TDS by more than 4 points, and keeps its lead throughout training (Figure~\ref{fig:curves-deff}, left). \textbf{H1} predicted that the RNN would beat TDS but generalize worse to the full test session. The first half holds (14.78 vs 19.10 validation CER). The second does not: the BiGRU's validation-to-test gap is 0.4 points (full-session test), against 2.3 for TDS. \textbf{H2}, that the hybrid would be best overall, is not supported. The hybrid beats the BiGRU on every seed (13.53 vs 14.78), but by less than our 2-point bar; it ties the BiLSTM on the Mac (14.13 vs 14.33), and the two have the same chunked test CER (14.69 vs 14.66). \textbf{H3}, that a Transformer would not beat the other models on this little data, holds for plain attention (24.04 at 40 epochs, worse even than TDS) but is refuted for the Conformer, the best model overall. Its lead over the hybrid is modest, 1.3 validation points, but consistent: the worst Conformer seed (12.38) beats the best hybrid seed (13.20), a gap of about five seed standard deviations.
 
 \subsection{What attention needs on small data: the Transformer ladder}
 % results/04_transformer.md (Runs T1-T3)
-At 40 epochs, validation CER goes from 24.04 (A, plain) to 15.95 (B, conv front end) to 13.07 (C, Conformer). Each step is a real improvement (at least 2.9 points). B ties the hybrid that has the same front end (15.11), so with locality supplied, attention and recurrence are interchangeable for sequence modeling. Convolution \emph{inside} attention gives the further gain. A also stayed at the CTC blank plateau (100\% CER) for its first several epochs, and each epoch cost more than 10$\times$ as much as B or C. \todo{tie to inductive bias, Conformer literature}
+At 40 epochs, validation CER goes from 24.04 (A, plain) to 15.95 (B, conv front end) to 13.07 (C, Conformer). Each step is a real improvement (at least 2.9 points). B ties the hybrid that has the same front end (15.11), so with locality supplied, attention and recurrence are interchangeable for sequence modeling. Convolution \emph{inside} attention gives the further gain. A also stayed at the CTC blank plateau (100\% CER) for its first several epochs, and each epoch cost more than 10$\times$ as much as B or C. This matches the motivation for the Conformer \cite{gulati2020conformer}: self-attention models global context well but is weak at local patterns, which convolution supplies. On about four hours of one person's EMG, that local bias is not a refinement but what makes attention competitive.
 
 \subsection{Data efficiency}
 % results/d_data_efficiency.md
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.48\linewidth]{fig3_data_efficiency.pdf}\hfill
-\includegraphics[width=0.5\linewidth]{fig4_augmentation.pdf}
-\caption{Left: validation CER vs.\ amount of training data, with equal optimizer steps (about 4{,}800) at every point. Right: augmentation ablation on the Conformer; left panel one seed at 40 epochs (validation), right panel three seeds at 150 epochs (test; dots are seeds).}
-\label{fig:deff-aug}
+\includegraphics[width=0.49\linewidth]{fig2_training_curves.pdf}\hfill
+\includegraphics[width=0.49\linewidth]{fig3_data_efficiency.pdf}
+\caption{Left: validation CER during training (Mac, seed 1501). Right: validation CER vs.\ amount of training data, with equal optimizer steps (about 4{,}800) at every point.}
+\label{fig:curves-deff}
 \end{figure}
-Holding \emph{optimizer steps} fixed was essential. With fixed epochs, the 4-session TDS run stayed at 90.7 CER (under-trained), and with equal steps it reached 30.9. Diminishing returns hold for all three models (\textbf{H5}, first half). The Conformer is best at every size, including 4 sessions, which contradicts the expectation that attention needs more data. It also gains the most from the last 4 sessions ($-2.3$ vs $-1.5$ hybrid and $-0.65$ TDS). TDS flattens earliest.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{fig4_augmentation.pdf}
+\caption{Augmentation ablation on the Conformer. Left: removing one augmentation at a time (one seed, 40 epochs, validation CER; dashed line = all on). Right: the two informative settings at 150 epochs (three seeds, test CER; dots are seeds).}
+\label{fig:aug}
+\end{figure}
+Holding \emph{optimizer steps} fixed was essential. With fixed epochs, the 4-session TDS run stayed at 90.7 CER (under-trained), and with equal steps it reached 30.9. Diminishing returns hold for all three models (\textbf{H5}, first half). The Conformer is best at every size (Figure~\ref{fig:curves-deff}, right), including 4 sessions, which contradicts the expectation that attention needs more data. It also gains the most from the last 4 sessions ($-2.3$ vs $-1.5$ hybrid and $-0.65$ TDS). TDS flattens earliest.
 
 \subsection{Augmentation}
 % results/b_augmentation.md
-At 40 epochs (one seed), removing temporal jitter is the only single change that hurts (validation CER 15.75 vs 13.74). Removing band rotation or SpecAugment changes CER by less than 1 point. We then trained the two informative settings for 150 epochs with three seeds each. Both are clearly worse than training with all augmentations on, on validation (no jitter $14.43 \pm 0.26$, all off $13.46 \pm 0.44$, vs $12.21 \pm 0.16$) and on test ($16.24 \pm 0.53$ and $15.86 \pm 0.34$, vs $13.90 \pm 0.55$). Removing jitter \emph{alone} is worse on validation than removing all three, on every seed and on both machines. \textbf{H4}'s predicted ranking (rotation $>$ SpecAugment $>$ jitter) is reversed for this single-user setting; the Discussion considers why.
+At 40 epochs (one seed), removing temporal jitter is the only single change that hurts (validation CER 15.75 vs 13.74). Removing band rotation or SpecAugment changes CER by less than 1 point. We then trained the two informative settings for 150 epochs with three seeds each (Figure~\ref{fig:aug}). Both are clearly worse than training with all augmentations on, on validation (no jitter $14.43 \pm 0.26$, all off $13.46 \pm 0.44$, vs $12.21 \pm 0.16$) and on test ($16.24 \pm 0.53$ and $15.86 \pm 0.34$, vs $13.90 \pm 0.55$). Removing jitter \emph{alone} is worse on validation than removing all three, on every seed and on both machines. \textbf{H4}'s predicted ranking (rotation $>$ SpecAugment $>$ jitter) is reversed for this single-user setting; the Discussion considers why.
 
 % ------------------------------------------------------------------
 \section{Discussion and limitations}

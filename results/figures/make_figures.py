@@ -93,18 +93,12 @@ def val_curve(run):
     return [e.value for e in ea.Scalars("val/CER")][:150]   # last entry = re-validation of best ckpt
 
 
-END_Y = {"TDS": 19.5, "RNN": 16.5, "Hybrid": 14.3, "Conformer": 12.0}
-
-
 def fig_curves():
     fig, ax = plt.subplots(figsize=(3.4, 2.4))
     for n, run in MAC_FINALS.items():
         v = val_curve(run)
         ax.plot(range(1, len(v) + 1), v, color=COLOR[n], label=CURVE_LABEL[n])
-        # end labels at hand-set heights so the three close curves don't collide
-        ax.annotate(CURVE_LABEL[n], (len(v), v[-1]), xytext=(153, END_Y[n]), textcoords="data",
-                    va="center", fontsize=6.5, color=TEXT, annotation_clip=False,
-                    arrowprops=dict(arrowstyle="-", color=COLOR[n], linewidth=0.6))
+        # legend only: the three lower curves end within ~2 points, so end labels collide at print size
     ax.set_ylim(10, 60)
     ax.set_xlim(0, 150)
     ax.set_xlabel("Epoch")
