@@ -1,5 +1,16 @@
 # Day 4 design: Transformer family + chunked testing for every model
 
+## Outcome (added Dec 3)
+
+**Status: carried out as designed, with one ruling (chunk stride, below).**
+- **Ladder at 40 epochs (Mac, val CER):** A plain 24.04 → B conv + Transformer 15.95 → **C conv + Conformer 13.07**. Each step was a real improvement by the 2-point rule.
+- **Winner C got the finals:** Mac 12.78 val / 13.14 test; GCP 3 seeds **12.21 ± 0.16 / 13.90 ± 0.55**, the best model in the project. lr check on GCP (5e-4: 14.11, 2e-3: 14.33) kept 1e-3.
+- **H3 refuted:** the Conformer beat every other architecture on every seed, on both machines. Plain attention (A) did badly, as H3 predicted, so the finding is "attention needs convolution on this little data".
+- **Chunked testing:** done for every model; TDS chunked = full session exactly (21.44), RNN-type models differ by 0.3 on average (at most 1.2).
+- **MPS checks:** all three variants matched CPU, including the Conformer's BatchNorm1d, so no `use_group_norm` switch was needed.
+- **Step 5 of the run plan** (a longer run for A) was not needed: A left the blank plateau within 40 epochs.
+- Full record: `results/04_transformer.md`, `results/comparison_gcp.md`.
+
 Agreed on Dec 1 (my conversation with Claude). The spec this extends is [project_plan.md](../project_plan.md) (H3, section 5 "Transformer" knobs, C9, section 11 "Transformer test chunks").
 
 ## Intent
