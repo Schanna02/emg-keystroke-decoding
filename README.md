@@ -4,6 +4,16 @@
 
 Given surface electromyography (sEMG) recorded from both wrists while a person types, predict the typed text. I compared four neural network architectures on one subject of Meta's [emg2qwerty](https://github.com/facebookresearch/emg2qwerty) dataset, all trained with CTC loss under identical conditions, then ran an augmentation ablation and a training-data-efficiency study.
 
+### Credits and license
+
+This project builds on other people's work:
+- **Meta's emg2qwerty** ([Sivakumar et al., 2024](https://arxiv.org/abs/2410.20081); [original repo](https://github.com/facebookresearch/emg2qwerty)): the dataset, data loading, transforms, the TDS baseline model and the training/evaluation pipeline. Their README is kept unchanged at the bottom of this page.
+- **The UCLA course staff** (C147/C247 starter repo): the single-subject setup and the starter README, also kept below.
+
+**My work** (Nov 30 – Dec 3, 2026): the shared CTC module with swappable encoders; the GRU/LSTM, CNN+RNN hybrid and Transformer/Conformer encoders; chunked test-time inference; the fixes for the Apple GPU bugs; the experiment launcher, results records and cloud job queue; all experiments, the analysis and the report. The commit history shows exactly what I changed on top of the starter code.
+
+Released under the same license as the original: **CC BY-NC-SA 4.0** (see [LICENSE](LICENSE)). Non-commercial use only.
+
 ![Character error rate by architecture](results/figures/fig1_architectures.png)
 
 ## Results
