@@ -1,3 +1,56 @@
+# Decoding keystrokes from forearm muscle signals (sEMG)
+
+**Samir Hanna, UCLA ECE C247A final project (Fall 2026).** Report: [report/main.pdf](report/main.pdf)
+
+Given surface electromyography (sEMG) recorded from both wrists while a person types, predict the typed text. I compared four neural network architectures on one subject of Meta's [emg2qwerty](https://github.com/facebookresearch/emg2qwerty) dataset, all trained with CTC loss under identical conditions, then ran an augmentation ablation and a training-data-efficiency study.
+
+![Character error rate by architecture](results/figures/fig1_architectures.png)
+
+## Results
+
+Character error rate (CER, lower is better), mean ± std over 3 seeds, 150 epochs on an NVIDIA L4. Models are size-matched (5.1–5.6 M parameters); selection used validation only, test was never tuned on.
+
+| Architecture | val CER | test CER |
+|---|---|---|
+| TDS convolution (course baseline) | 19.10 ± 0.42 | 21.43 ± 0.31 |
+| Bidirectional GRU | 14.78 ± 0.47 | 14.66 ± 0.66 |
+| CNN + BiGRU hybrid | 13.53 ± 0.31 | 14.69 ± 0.45 |
+| **Conv + Conformer** | **12.21 ± 0.16** | **13.90 ± 0.55** |
+
+- **The Conformer wins on every seed** (its worst seed beats the hybrid's best), on both the GPU and an Apple-silicon Mac. Plain attention without convolution did badly (24.04 at 40 epochs): on this little data, attention needs convolution.
+- **Augmentation:** temporal jitter matters most. Removing it alone (14.43) hurt more than removing all three augmentations (13.46), on every seed.
+- **Data efficiency:** with equal training steps, the Conformer is the best model at every training-set size (4 to 16 sessions).
+- **Engineering lessons:** found and worked around three Apple GPU (MPS) correctness bugs (long-sequence inference, BatchNorm gradients, LSTM dropout) by cross-checking against CUDA and CPU; built chunked inference so attention models can be tested on a 19-minute session.
+
+## What's in this repo
+
+| Path | Contents |
+|---|---|
+| [report/](report/) | The NeurIPS-format report (PDF, LaTeX source, Overleaf zip) |
+| [results/](results/) | Every run with its command, commit and numbers; comparison tables; figures and the script that makes them |
+| [results/daily_log.md](results/daily_log.md) | What was done each day, in plain words |
+| [results/project_plan.md](results/project_plan.md), [results/plans/](results/plans/) | Hypotheses, decisions and how each plan turned out |
+| [results/concepts.md](results/concepts.md) | Plain-language explanations of every technique used |
+| `emg2qwerty/modules.py`, `lightning.py` | Encoders (TDS, LSTM/GRU, hybrid, Transformer/Conformer) behind one shared CTC module; chunked inference |
+| `config/model/` | One config per architecture |
+| `scripts/run_experiment.sh`, `scripts/gcp/` | Reproducible run launcher (each run pinned to a commit) and the Google Cloud job queue |
+
+## Reproducing a result
+
+Setup and data download are as in the original README below (only subject 89335547 is needed: `scripts/download_single_user.sh`). Then, for example, the Conformer final:
+
+```shell
+scripts/run_experiment.sh transformer/conformer_final model=conformer trainer.max_epochs=150 seed=1501
+```
+
+Other models: `model=tds`, `model=gru`, `model=hybrid_gru module.encoder.downsample=2`. Each run writes `logs/<name>/results.json` with val and test CER, the commit and the hardware. On a Mac, set `PYTORCH_ENABLE_MPS_FALLBACK=1`.
+
+Built with help from Claude Code (Anthropic) as described in the report's AI Usage Statement.
+
+---
+
+*Below: the course's starter README and the original emg2qwerty README, unchanged.*
+
 # C147/247 Final Project
 ### Fall 2026 
 
