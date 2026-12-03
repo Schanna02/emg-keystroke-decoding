@@ -12,3 +12,20 @@
 | Transformer (conv + Conformer) | 5.34 M | transformer/mac_conformer_final_150ep (TF-Mac) | **12.78** | n/a (too long) | **13.14** | 3.5 h (GPU shared) |
 
 - **Test columns:** "full session" feeds the ~19-min test session in one pass (the original setup); "chunked" uses overlapping 5 s windows (stride 2 s, keeping the middle 2.5 s), the only option for the Transformer. Chunked = full for TDS exactly; for the LSTM they differ by 0.05, for the hybrid by 0.09.
+
+## Extra Mac seeds (top two models)
+
+Added Dec 2 so the Mac table also has seed error bars for the two closest models. Same configs as the finals above, seeds 1502 / 1503.
+
+| Model | Seed | val/CER | test/CER (chunked) | Train time |
+|---|---|---|---|---|
+| Conv + Conformer | 1501 (TF-Mac, above) | 12.78 | 13.14 | 3.5 h (GPU shared) |
+| Conv + Conformer | 1502 (`transformer/mac_conformer_final_150ep_s1502`) | 12.21 | 13.75 | 1.8 h |
+| Conv + Conformer | 1503 (`transformer/mac_conformer_final_150ep_s1503`) | 11.48 | 13.81 | 1.8 h |
+| **Conformer mean ± std** | | **12.16 ± 0.65** | **13.57 ± 0.37** | |
+| Hybrid (GRU, d=2) | 1501 (HF-Mac, above) | 14.13 | 15.02 | 8.8 h |
+| Hybrid (GRU, d=2) | 1502 | running (epoch 125/150 at 19:00 Dec 2) | | |
+| Hybrid (GRU, d=2) | 1503 | queued after 1502 (~02:30 Dec 3) | | |
+
+The Mac Conformer mean (12.16 val) matches the GCP mean (12.21 ± 0.16), so the hardware replication holds across seeds, not just for seed 1501.
+
