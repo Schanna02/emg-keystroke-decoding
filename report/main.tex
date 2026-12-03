@@ -5,7 +5,7 @@
 % Build: put neurips_2024.sty (from the NeurIPS website) next to this file, then
 %   pdflatex main && bibtex main && pdflatex main && pdflatex main
 \documentclass{article}
-\usepackage[preprint]{neurips_2024}
+\usepackage[final]{neurips_2024}  % handout requires the final option
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{hyperref}
@@ -19,7 +19,7 @@
 
 \title{Convolution Inside Attention: Comparing Four Encoder Families\\for Single-User sEMG Typing Decoding}
 
-\author{\todo{Full name} \\ UCLA \\ \texttt{schanna@g.ucla.edu}}
+\author{Samir Hanna \\ ECE C247A, UCLA \\ \texttt{schanna@g.ucla.edu}}
 
 \begin{document}
 \maketitle
@@ -142,6 +142,16 @@ At 40 epochs, removing temporal jitter is the only single change that hurts (15.
 
 \section{Conclusion}
 We compared convolutional, recurrent, hybrid, and attention encoders for single-user sEMG typing at a matched size, with three seeds. A convolutional front end followed by Conformer layers is the best model, at $12.21 \pm 0.16$ validation and $13.90 \pm 0.55$ test CER against \todo{TDS 3-seed mean} for the TDS baseline, and it is the best at every data size from about one to four hours. The Transformer ladder shows why: attention alone fails on this little data, and adding local convolution, first before and then inside the attention layers, turns it into the strongest model. Locality, rather than data volume, decided whether attention worked. The augmentation study points the same way: the model relies most on temporal jitter, not on the band rotation we expected. Natural next steps are testing whether the ranking holds across many users, adding a language model to the decoder, and pretraining the Conformer on the full multi-user dataset before personalizing it.
+
+% --- Below here does not count toward the 7-page limit (handout) ---
+\section*{Acknowledgments}
+This report is the final project for ECE C247A at UCLA, taught by Prof.\ Suhas Diggavi. GPU time was provided by Google Cloud free-trial credit.
+
+\section*{Contribution Statement}
+This is a solo project. Samir Hanna designed the study, ran all experiments, and wrote the report.
+
+\section*{AI Usage Statement}
+\todo{Samir: check this matches how you used it.} We used Claude Code (Anthropic) throughout the project as a coding and research assistant. It helped write the experiment plan, implement the RNN, hybrid and Transformer encoders and the chunked test inference, run and monitor training on the local Mac and on Google Cloud, diagnose the two Apple-GPU (MPS) bugs, record every run's settings and results in the repository's \texttt{results/} folder, make the figures, and draft text for this report. The author set the goals and decision rules, reviewed the results and the text, and made the final decisions. All numbers come from logged training runs, and the logs and per-run records are kept in the project repository.
 
 \small
 \bibliographystyle{plain}
