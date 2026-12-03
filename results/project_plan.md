@@ -458,3 +458,4 @@ Nothing is open.
 - 2026-12-03 ~02:20: GCP all-off s1501: val 13.45, test 15.69 (Mac all-off 13.85 / 15.67). Same pattern as on the Mac: removing only jitter hurts val more than removing everything (14.69 vs 13.45), while on test both are ~2 points worse than all on.
 - 2026-12-03 ~04:10: GCP no-jitter s1502: val 14.42, test 15.73.
 - 2026-12-03 ~05:40: GCP all-off s1502: val 13.03, test 15.65. Note the run finished 1.5 h after the previous one: the Conformer runs on emg-alt5 take ~1.5 h each, so queue 7 should end ~08:40.
+- 2026-12-03 ~07:30: GCP no-jitter s1503: val 14.18, test 16.79. No-jitter 3 seeds done: val 14.43 ± 0.26, test 16.24 ± 0.53. Last run (all off s1503) ends ~09:15.
