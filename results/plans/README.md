@@ -1,6 +1,6 @@
 # How this project was planned
 
-This folder and [project_plan.md](../project_plan.md) are the planning record: what I discussed with Claude Code before building anything, what we decided, and how the plans held up. The results files (`01_tds.md` … `d_data_efficiency.md`) record what each run found; the change log (section 12 of `project_plan.md`) records every decision as it happened, with the date and the reason.
+This folder and [project_plan.md](../project_plan.md) are the planning record: what I discussed with Claude Code before building anything, what we decided, and how the plans held up. A day-by-day summary is in [daily_log.md](../daily_log.md). The results files (`01_tds.md` … `d_data_efficiency.md`) record what each run found; the change log (section 12 of `project_plan.md`) records every decision as it happened, with the date and the reason.
 
 ## The process
 
