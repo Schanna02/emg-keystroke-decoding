@@ -2,6 +2,8 @@
 # skipped, a run cut off by the 10 h stop resumes from last.ckpt), then (b) seeds:
 # I approved more seeds for the augmentation finding (150-ep no-jitter and all-off, seeds 1502/1503;
 # all-on seeds = the Conformer GCP finals s1501-1503). GCP, so (b)'s 150-ep comparison is on one machine.
+# CAUTION (Dec 2, 22:55): "finished ones are skipped" only holds on the SAME disk. Queue 7 actually ran on a
+# fresh VM (emg-alt5), so the queue 6 lines were removed from the VM's copy by hand (see project_plan.md).
 rnn/gcp_gru_final_150ep_s1501 model=gru trainer.max_epochs=150 seed=1501
 tds/gcp_final_150ep_s1502 model=tds trainer.max_epochs=150 seed=1502
 rnn/gcp_gru_final_150ep_s1502 model=gru trainer.max_epochs=150 seed=1502
