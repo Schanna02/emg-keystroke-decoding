@@ -261,7 +261,7 @@ Sources: [GCP accelerator-optimized pricing](https://cloud.google.com/products/c
   I need to be able to explain it in an oral check, which the course reserves the right to hold.
 - **Research:** Claude uses web search to find improvement methods, and cites sources in `concepts.md` or the run entry.
 - **Parallel work:** Claude trains and records in the background (workflow / background runs) while I plan the next architecture with Claude.
-- **Version control:** results files and code changes are committed to the private repo `Schanna02/emg2qwerty`. `data/` is never committed.
+- **Version control:** results files and code changes are committed to the private repo `Schanna02/emg-keystroke-decoding` (renamed from `emg2qwerty` on Dec 3). `data/` is never committed.
 
 ---
 
@@ -465,3 +465,4 @@ Nothing is open.
 - 2026-12-03 ~13:00: **Plans updated (my request).** I noticed the plan files still read as written: checkboxes unticked, the $45 ceiling, no record of how each task ended. Added an outcome section to each plan file (Day 1, Day 4 design, Day 4 plan), ticked the boxes (`[~]` where a task was done with changes), and wrote `plans/README.md`: how the project was planned (brainstorm → design → plan → execution), where each stage's planning lives, and planned vs actual.
 - 2026-12-03 ~15:00: **Daily log written (my request):** `results/daily_log.md`, what we did each day (Nov 30 – Dec 3) in plain words, linking back to this change log. **emg-alt4 copied** to `logs/fetched/emg-alt4/` (1.43 GB incl. checkpoints, sha256 matched on both ends); its 5 queue 6 results.json files match comparison_gcp.md exactly. Every GCP run named in results/ now has a local results.json. Temporary VM emg-fetch4 deleted.
 - 2026-12-03 ~16:00: **GCP cleaned up (my approval: copy everything first, then delete).** Copied each remaining disk's full logs incl. checkpoints to `logs/fetched/<vm>/full.tgz` (emg-alt 1.6 GB, emg-alt3 1.1 GB, emg-alt2 481 MB, emg-alt5 688 MB without the partial duplicate BiGRU run, emg-bench 1.3 GB, emg-worker empty), sha256 matched on both ends for every file. Then deleted all 7 VMs and their disks and the temporary helpers. `gcloud compute instances list` and `disks list` both return 0 items: nothing left on GCP that can cost money. Local only (logs/ is gitignored).
+- 2026-12-03 ~16:15: Renamed the GitHub repo to `Schanna02/emg-keystroke-decoding` (my choice); GitHub redirects the old name. Local `origin` updated.
