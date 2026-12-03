@@ -33,3 +33,17 @@ Hypothesis H4 (project_plan.md section 4): removing augmentation causes overfitt
 - Odd detail: no-jitter is slightly worse than all-off on val (14.98 vs 13.85), i.e. rotation + SpecAugment without jitter didn't help. One seed each, so this ordering (a 1.1-point gap) is within noise and isn't claimed.
 - Why jitter might matter here (hypothesis for the write-up): the Conformer has the finest time resolution of our models (attention over every step after 2× downsampling), so it can latch onto exact left/right-hand timing; jitter breaks that shortcut.
 
+
+## 3 seeds at 150 epochs, GCP (queue 7, Dec 2–3)
+
+Same configs as the Mac follow-ups, run on GCP (emg-alt5, L4) with seeds 1501–1503 so they compare against the GCP Conformer finals ("all on", 3 seeds, [comparison_gcp.md](comparison_gcp.md)).
+
+| Setting | Seed | Run | val/CER | test/CER (chunked) | Best epoch | Commit |
+|---|---|---|---|---|---|---|
+| all on | 1501–1503 | GCP Conformer finals | 12.21 ± 0.16 | 13.90 ± 0.55 | | |
+| no temporal jitter | 1501 | `aug/gcp_conformer_no_jitter_150ep_s1501` | 14.69 | 16.21 | 124 | 094766d |
+| no temporal jitter | 1502 | `aug/gcp_conformer_no_jitter_150ep_s1502` | running | | | |
+| no temporal jitter | 1503 | `aug/gcp_conformer_no_jitter_150ep_s1503` | queued | | | |
+| all off | 1501 | `aug/gcp_conformer_all_off_150ep_s1501` | running | | | |
+| all off | 1502 | `aug/gcp_conformer_all_off_150ep_s1502` | queued | | | |
+| all off | 1503 | `aug/gcp_conformer_all_off_150ep_s1503` | queued | | | |
